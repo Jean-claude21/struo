@@ -1,6 +1,6 @@
 # 085 — Clicks on the public pages are counted again
 
-**Branch**: `085-click-tracking` (base `dev`) · **Status**: delivered for review
+**Branch**: `085-demo-tracking` (base `dev`) · **Status**: delivered for review
 
 **Found**: Umami's script is loaded with `data-auto-track="false"` (pages are counted by `trackPage`,
 spec 055). That setting also switches off Umami's own handling of `data-umami-event`: from the start,
