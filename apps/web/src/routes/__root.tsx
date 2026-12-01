@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
-import { trackPage } from '@/lib/audience.ts';
+import { trackPage, watchClicks } from '@/lib/audience.ts';
 import { useEffect, type ReactNode } from 'react';
 import { DemoBar } from '@/components/DemoBar.tsx';
 import { ToastProvider } from '@/components/kit.tsx';
@@ -43,6 +43,7 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { void initBrowserMonitoring(data?.monitoring, userId); }, [data?.monitoring, userId]);
   // The script loads after the page: give it a moment on the first view.
   useEffect(() => { const handle = window.setTimeout(() => trackPage(path), 400); return () => window.clearTimeout(handle); }, [path]);
+  useEffect(() => watchClicks(), []);
   return (
     <html lang={locale}>
       <head>
