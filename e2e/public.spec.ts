@@ -75,3 +75,23 @@ test('the office installs like an app, in the person’s language', async ({ req
   expect(en.lang).toBe('en');
   expect((await request.get('/offline.html')).status()).toBe(200);
 });
+
+test('a click on a counted link reaches the audience before the page leaves', async ({ page }) => {
+  // Staging has no Umami: a stand-in records what would be sent, across the navigation.
+  await page.addInitScript(() => {
+    (window as unknown as { umami: unknown }).umami = {
+      track: (payload: (props: Record<string, unknown>) => Record<string, unknown>) => {
+        const sent = typeof payload === 'function' ? payload({}) : { name: payload };
+        localStorage.setItem('e2e-events', JSON.stringify([...JSON.parse(localStorage.getItem('e2e-events') ?? '[]'), sent]));
+        return Promise.resolve();
+      },
+    };
+  });
+  await page.route('**/api/demo/start**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>demo</p>' }));
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.locator('a[href="/api/demo/start?role=owner"]').click();
+  await page.waitForURL(/\/api\/demo\/start/u);
+  const events = await page.evaluate(() => JSON.parse(localStorage.getItem('e2e-events') ?? '[]') as { name: string; url: string; referrer: string }[]);
+  expect(events).toContainEqual(expect.objectContaining({ name: 'lp-role-owner', url: '/', referrer: '' }));
+});
