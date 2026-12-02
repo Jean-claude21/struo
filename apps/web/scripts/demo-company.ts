@@ -136,16 +136,16 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   });
 
   // ---------------------------------------------------------------- clients
-  const client = async (name: string, kind: 'individual' | 'company' | 'public', phone: string, email: string | null) =>
-    (await core.createClient(app, boss, { name, kind, phone, email })).id;
+  const client = async (name: string, kind: 'individual' | 'company' | 'public', phone: string, email: string | null, country: string | null = null) =>
+    (await core.createClient(app, boss, { name, kind, phone, email, country })).id;
   const clients = {
-    amegah: await client('M. Kodjo Amegah', 'individual', '90 11 22 33', 'k.amegah@example.test'),
+    amegah: await client('M. Kodjo Amegah', 'individual', '+32 470 11 22 33', 'k.amegah@example.test', 'BE'),
     cocotiers: await client('SCI Les Cocotiers', 'company', '22 21 40 50', 'gerance@cocotiers.example.test'),
     commune: await client('Commune de Bellevue', 'public', '22 25 10 12', 'services.techniques@bellevue.example.test'),
     golfe: await client('Logistique du Golfe SA', 'company', '22 27 33 90', 'achats@logistique-golfe.example.test'),
     grace: await client('Association Sainte-Grâce', 'company', '92 40 18 61', 'direction@saintegrace.example.test'),
     ong: await client('ONG Eau Vive', 'company', '22 61 77 05', 'admin@eauvive.example.test'),
-    kossi: await client('Mme Ablavi Kossi', 'individual', '91 45 67 89', 'ablavi.kossi@example.test'),
+    kossi: await client('Mme Ablavi Kossi', 'individual', '+33 6 45 67 89 10', 'ablavi.kossi@example.test', 'FR'),
     immo: await client('Immo Plus SARL', 'company', '22 50 60 70', 'direction@immoplus.example.test'),
   };
 

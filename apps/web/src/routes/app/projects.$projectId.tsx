@@ -12,6 +12,7 @@ import { ClientTab } from '@/components/ClientInvite.tsx';
 import { Donut, HBars } from '@/components/charts.tsx';
 import { KpiTile, Panel, Progress as Bar, StatusChip } from '@/components/kit.tsx';
 import { EndHint } from '@/components/SiteBits.tsx';
+import { alertParams, alertTarget } from '@/components/AlertList.tsx';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { NotesThread, TaskBoard } from '@/components/Work.tsx';
 import { usePhotoViewer } from '@/components/PhotoViewer.tsx';
@@ -83,8 +84,10 @@ function ProjectPage() {
         ) : null}
         <KpiTile label={t('projects.compliance')} value={project.compliancePct === null ? '—' : `${project.compliancePct} %`} tone={(project.compliancePct ?? 100) < 75 ? 'bad' : undefined} />
       </div>
-      <Tabs value={tab} onChange={setTab} items={tabs.map((value) => ({ value, label: value === 'portal' ? t('clientInvite.tab') : value === 'labour' ? t('crew.tab') : value === 'changes' ? t('changes.tab') : value === 'journal' ? t('journal.tab') : value === 'report' ? t('clientReport.tab') : t(`projects.tabs.${value}`) }))} />
-      {tab === 'overview' ? <Overview data={data} /> : null}
+      <div className="site-shell">
+      <SiteNav tabs={tabs} tab={tab} setTab={setTab} data={data} />
+      <div className="site-main" key={tab}>
+      {tab === 'overview' ? <><Blockers data={data} /><Overview data={data} /></> : null}
       {tab === 'work' ? (
         <div className="grid-main">
           <TaskBoard tasks={data.tasks} members={data.members} projectId={project.id} role={data.role} userId={data.userId} milestones={data.milestones.map((milestone) => ({ id: milestone.id, name: milestone.name }))} phases={project.phases.map((phase) => ({ id: phase.id, name: phase.name }))} />
@@ -108,6 +111,75 @@ function ProjectPage() {
           client={client ? { name: client.name, email: client.email, phone: client.phone } : null} />
       ) : null}
       {tab === 'messages' ? <MessagesTab data={data} /> : null}
+      </div>
+      </div>
+    </div>
+  );
+}
+
+// Spec 089: the site's own menu, grouped by meaning, with what waits in each part; a switch shows
+// the site as its client sees it.
+const SITE_GROUPS: { id: string; key: MessageKey; tabs: Tab[] }[] = [
+  { id: 'site', key: 'siteNav.site', tabs: ['overview', 'planning', 'work', 'documents'] },
+  { id: 'field', key: 'siteNav.field', tabs: ['field', 'journal', 'labour'] },
+  { id: 'money', key: 'siteNav.money', tabs: ['finance', 'expenses', 'changes'] },
+  { id: 'client', key: 'siteNav.client', tabs: ['portal', 'report', 'messages'] },
+];
+const tabLabel = (t: (key: MessageKey) => string, value: Tab) => (value === 'portal' ? t('clientInvite.tab') : value === 'labour' ? t('crew.tab') : value === 'changes' ? t('changes.tab') : value === 'journal' ? t('journal.tab') : value === 'report' ? t('clientReport.tab') : t(`projects.tabs.${value}` as MessageKey));
+
+function SiteNav({ tabs, tab, setTab, data }: { tabs: Tab[]; tab: Tab; setTab: (tab: Tab) => void; data: Data }) {
+  const { t } = useI18n();
+  const toReview = data.reports.filter((report) => report.status === 'submitted').length;
+  const overdue = data.invoices.filter((invoice) => invoice.status === 'issued' && invoice.overdueDays > 0 && invoice.balanceMinor > 0).length;
+  const docs = data.alerts.filter((alert) => alert.kind.startsWith('document_')).length;
+  const count: Partial<Record<Tab, number>> = { field: toReview, finance: overdue, documents: docs };
+  const clientView = tab === 'portal';
+  return (
+    <nav className="site-nav" aria-label={data.project.name}>
+      <div className="seg site-view" role="radiogroup" aria-label={t('siteNav.view')}>
+        <button type="button" role="radio" aria-checked={!clientView} className={clientView ? '' : 'on'} onClick={() => setTab('overview')}>{t('siteNav.office')}</button>
+        <button type="button" role="radio" aria-checked={clientView} className={clientView ? 'on' : ''} onClick={() => setTab('portal')}>{t('siteNav.clientView')}</button>
+      </div>
+      {SITE_GROUPS.map((group) => {
+        const items = group.tabs.filter((value) => tabs.includes(value));
+        if (!items.length) return null;
+        return (
+          <div key={group.id} className="site-group">
+            <span className="site-group-h">{t(group.key)}</span>
+            {items.map((value) => (
+              <button key={value} type="button" className={`site-link ${tab === value ? 'active' : ''}`} aria-current={tab === value ? 'page' : undefined} onClick={() => setTab(value)}>
+                <span className="grow trunc">{tabLabel(t, value)}</span>
+                {count[value] ? <span className="n-badge">{count[value]}</span> : null}
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** What blocks this site, and what else is open: the site's alerts, most pressing first. */
+function Blockers({ data }: { data: Data }) {
+  const { t, locale } = useI18n();
+  if (!data.alerts.length) return null;
+  const [first, ...others] = data.alerts;
+  const text = (alert: (typeof data.alerts)[number]) => t(`waiting.${alert.kind}` as MessageKey, alertParams(alert, t as never, locale));
+  return (
+    <div className="blockers">
+      <article className={`blocker ${first!.severity}`}>
+        <span className={`badge ${first!.severity}`}>{t(`alerts.severity.${first!.severity}` as MessageKey)}</span>
+        <h2>{text(first!)}</h2>
+        <a className="btn small" href={alertTarget(first!)}>{t('app.open')}</a>
+      </article>
+      {others.length ? (
+        <aside className="also-open">
+          <b>{t('siteNav.alsoOpen', { n: others.length })}</b>
+          {others.slice(0, 4).map((alert, index) => (
+            <a key={`${alert.kind}-${index}`} href={alertTarget(alert)} className="also-row"><span className={`dot ${alert.severity}`} />{text(alert)}</a>
+          ))}
+        </aside>
+      ) : null}
     </div>
   );
 }

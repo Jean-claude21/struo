@@ -7,10 +7,12 @@ import { Board } from '@/components/views/Board.tsx';
 import { DataTable, type Column } from '@/components/views/DataTable.tsx';
 import { applyView, useViewState, type FieldDef } from '@/components/views/engine.ts';
 import { ViewToolbar } from '@/components/views/Toolbar.tsx';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { alertParams, waitingBySite } from '@/components/AlertList.tsx';
+import { ClientCell, SiteCell } from '@/components/cells.tsx';
 import { Badge, DateText, DialogButton, Empty, ErrorText, Field, FormButtons, formData, formatMoney, orNull, parseMoney, useAction } from '@/components/ui.tsx';
 import { createClient, createProject, getProjects, importProjects, updateProject } from '@/features/office/server.ts';
-import { useI18n } from '@/i18n/index.tsx';
+import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 
 type Search = { q?: string; status?: string; new?: string };
 
@@ -48,7 +50,25 @@ function Projects() {
     { key: 'budget', label: t('projects.budget'), type: 'money', get: (row) => row.budgetMinor },
     { key: 'end', label: t('projects.end'), type: 'date', get: (row) => row.endDate, filterable: false },
   ];
-  const rows = applyView(data.projects, fields, view.state);
+  const [tab, setTab] = useState<'all' | 'running' | 'blocked' | 'done'>('all');
+  const waiting = useMemo(() => waitingBySite(data.alerts), [data.alerts]);
+  const inTab = (row: Row, which: typeof tab) => (which === 'all' ? true
+    : which === 'done' ? row.status === 'done'
+      : which === 'blocked' ? row.status === 'suspended' || row.health === 'critical'
+        : row.status === 'active' || row.status === 'pending');
+  const tabbed = data.projects.filter((row) => inTab(row, tab));
+  const rows = applyView(tabbed, fields, view.state);
+  const plannedOf = (row: Row) => {
+    if (!row.startDate || !row.endDate) return null;
+    const start = new Date(`${row.startDate}T12:00:00`).getTime(); const end = new Date(`${row.endDate}T12:00:00`).getTime();
+    if (end <= start) return null;
+    return Math.max(0, Math.min(100, Math.round(((Date.now() - start) / (end - start)) * 100)));
+  };
+  const waitingText = (row: Row) => {
+    const alert = waiting.get(row.id);
+    if (!alert) return <span className="faint">{t('waiting.none')}</span>;
+    return <span className={`waiting ${alert.severity}`}>{t(`waiting.${alert.kind}` as MessageKey, alertParams(alert, t as never, locale))}</span>;
+  };
   const open = (row: Row) => void router.navigate({ to: '/app/projects/$projectId', params: { projectId: row.id } });
   /** Saves a change made in the table, with « undo ». */
   const patch = async (row: Row, next: Record<string, unknown>, before: Record<string, unknown>) => {
@@ -59,7 +79,7 @@ function Projects() {
     } catch { toast({ text: t('errors.generic'), kind: 'err' }); }
   };
   const columns: Column<Row>[] = [
-    { key: 'name', label: t('projects.name'), width: 280, cell: (row) => <span><b>{row.code}</b> {row.name}</span> },
+    { key: 'name', label: t('projects.name'), width: 290, cell: (row) => <SiteCell code={row.code} name={row.name} coverId={data.covers[row.id] ?? null} /> },
     { key: 'status', label: t('app.status'), width: 140, cell: (row) => <StatusChip shape={statusShape[row.status] ?? 'todo'} label={t(`status.${row.status}`)} />,
       edit: canWrite ? (row, close) => (
         <>
@@ -71,8 +91,18 @@ function Projects() {
         </>
       ) : undefined },
     { key: 'type', label: t('projects.type'), width: 140, cell: (row) => row.typeName ?? '—' },
-    { key: 'client', label: t('projects.client'), width: 180, cell: (row) => row.clientName ?? '—' },
-    { key: 'progress', label: t('projects.progress'), width: 170, cell: (row) => <Bar value={row.progressPct} /> },
+    { key: 'client', label: t('projects.client'), width: 200, cell: (row) => <ClientCell name={row.clientName} /> },
+    { key: 'progress', label: t('projects.progress'), width: 190, cell: (row) => {
+      const planned = plannedOf(row);
+      const late = planned !== null && row.progressPct < planned - 3;
+      return (
+        <span className="cell-paid" title={planned !== null ? t('waiting.planned', { pct: planned }) : undefined}>
+          <span className="cell-bar plan"><i className={late ? 'late' : row.progressPct >= 100 ? 'done' : ''} style={{ width: `${row.progressPct}%` }} />{planned !== null && planned > 0 && planned < 100 ? <em style={{ left: `${planned}%` }} /> : null}</span>
+          <span className="cell-sub num">{row.progressPct} %{planned !== null ? ` · ${t('waiting.planned', { pct: planned })}` : ''}</span>
+        </span>
+      );
+    } },
+    { key: 'waiting', label: t('waiting.title'), width: 280, cell: waitingText },
     { key: 'health', label: t('projects.health'), width: 120, cell: (row) => <Badge tone={row.health}>{t(`status.${row.health}`)}</Badge> },
     { key: 'budget', label: t('projects.budget'), width: 160, align: 'right', cell: (row) => money(row.budgetMinor, row.currencyCode) },
     { key: 'end', label: t('projects.end'), width: 130, cell: (row) => <DateText value={row.endDate} /> },
@@ -82,8 +112,18 @@ function Projects() {
       <PageHeader title={t('projects.title')} text={t('views.count', { n: data.projects.length })}>
         {canWrite ? (<><ImportDialog /><NewProjectDialog data={data} defaultOpen={search.new === '1'} /></>) : null}
       </PageHeader>
+      <div role="tablist" aria-label={t('projects.title')} className="tabs counted">
+        {(['all', 'running', 'blocked', 'done'] as const).map((which) => {
+          const n = data.projects.filter((row) => inTab(row, which)).length;
+          return (
+            <button key={which} type="button" role="tab" aria-selected={tab === which} className={`tab ${tab === which ? 'active' : ''}`} onClick={() => setTab(which)}>
+              {t(`waiting.tabs.${which}` as MessageKey)}<span className={`t-count ${which === 'blocked' && n ? 'bad' : ''}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
       <div>
-        <ViewToolbar rows={data.projects} fields={fields} state={view.state} update={view.update} columns={view.state.mode === 'table'} group={view.state.mode === 'table'}
+        <ViewToolbar rows={tabbed} fields={fields} state={view.state} update={view.update} columns={view.state.mode === 'table'} group={view.state.mode === 'table'}
           saved={view.saved} onSave={view.saveView} onRemoveSaved={view.removeView} onRenameSaved={view.renameView}
           modes={[{ value: 'grid', label: t('views.grid'), icon: LayoutGrid }, { value: 'table', label: t('views.table'), icon: Table2 }, { value: 'board', label: t('views.board'), icon: Kanban }]} />
         {view.state.mode === 'table' ? (
@@ -139,6 +179,7 @@ function Projects() {
                     <span className="muted grow trunc">{money(row.budgetMinor, row.currencyCode)}</span>
                     <EndHint row={row} />
                   </div>
+                  <div className="pc-waiting"><span className="xsmall muted">{t('waiting.title')}</span>{waitingText(row)}</div>
                   <div className="row nowrap small" style={{ borderTop: '1px solid var(--line)', paddingTop: '.5rem' }}>
                     {row.managerName ? <><Avatar name={row.managerName} /><span className="grow trunc muted">{row.managerName}</span></> : <span className="grow" />}
                     <Badge tone={row.health}>{t(`status.${row.health}`)}</Badge>
