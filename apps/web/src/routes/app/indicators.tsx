@@ -3,7 +3,7 @@
 // open site against its schedule (SPI) and its costs (CPI). The report prints the same figures.
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { FileText, Info } from 'lucide-react';
-import { BarChart, Legend } from '@/components/charts.tsx';
+import { BarChart, Legend, NetChart } from '@/components/charts.tsx';
 import { KpiTile, PageHeader, Panel } from '@/components/kit.tsx';
 import { formatMoney } from '@/components/ui.tsx';
 import { getIndicators } from '@/features/office/server.ts';
@@ -40,6 +40,7 @@ function Indicators() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: '/app/indicators' });
   const k = data.kpis;
+  const p = data.previous;
   const money = (minor: number | null | undefined) => (minor === null || minor === undefined ? '—' : formatMoney(locale, minor, data.currency));
   const pct = (value: number | null) => (value === null ? '—' : `${value} %`);
   const days = (value: number | null) => (value === null ? '—' : t('kpi.days', { n: value }));
@@ -64,55 +65,62 @@ function Indicators() {
       </div>
 
       {k.finance ? (
-        <Panel title={t('kpi.money')}>
+        <Panel title={t('kpi.money')} className="kpi-section">
           <div className="grid kpi-4">
-            <KpiTile label={label('invoiced')} value={money(k.finance.invoicedMinor)} sub={t('kpi.inPeriod')} />
-            <KpiTile label={label('collected')} value={money(k.finance.collectedMinor)} sub={`${t('kpi.collectionRate')} ${pct(k.finance.collectionRatePct)}`} tone="brand" />
-            <KpiTile label={label('spent')} value={money(k.finance.spentMinor)} sub={t('kpi.inPeriod')} />
-            <KpiTile label={label('dso')} value={days(k.finance.dsoDays)} tone={(k.finance.dsoDays ?? 0) > 60 ? 'bad' : undefined} sub={`${t('kpi.payDelay')} ${days(k.finance.payDelayDays)}`} />
-            <KpiTile label={label('receivable')} value={money(k.finance.receivableMinor)} sub={`${t('kpi.overdue')} ${money(k.finance.overdueMinor)}`} subTone={k.finance.overdueMinor ? 'bad' : undefined} />
-            <KpiTile label={label('overdue60')} value={money(k.finance.overdue60Minor)} tone={k.finance.overdue60Minor ? 'bad' : undefined} />
-            <KpiTile label={label('cash')} value={money(k.finance.cashMinor)} sub={`${t('kpi.burn')} ${money(k.finance.burnMinor)}${t('kpi.perMonth')}`} />
-            <KpiTile label={label('runway')} value={k.finance.runwayMonths === null ? '—' : t('kpi.months', { n: decimal(k.finance.runwayMonths) })} tone={(k.finance.runwayMonths ?? 99) < 2 ? 'bad' : undefined} />
-            <KpiTile label={label('backlog')} value={money(k.finance.backlogMinor)} />
-            <KpiTile label={label('retentions')} value={money(k.finance.retentionsMinor)} />
-            <KpiTile label={label('cpi')} value={ratio(k.finance.cpi)} tone={(k.finance.cpi ?? 1) < 1 ? 'bad' : undefined} />
+            <KpiTile label={label('collected')} value={money(k.finance.collectedMinor)} tone="brand" sub={<Delta now={k.finance.collectedMinor} before={p?.finance?.collectedMinor} show={money} />} />
+            <KpiTile label={label('invoiced')} value={money(k.finance.invoicedMinor)} sub={<Delta now={k.finance.invoicedMinor} before={p?.finance?.invoicedMinor} show={money} />} />
+            <KpiTile label={label('spent')} value={money(k.finance.spentMinor)} sub={<Delta now={k.finance.spentMinor} before={p?.finance?.spentMinor} show={money} lowerIsBetter />} />
+            <KpiTile label={label('dso')} value={days(k.finance.dsoDays)} tone={(k.finance.dsoDays ?? 0) > 60 ? 'bad' : undefined} sub={<Delta now={k.finance.dsoDays} before={p?.finance?.dsoDays} show={days} lowerIsBetter />} />
           </div>
+          <details className="kpi-more">
+            <summary>{t('kpi.more', { n: 7 })}</summary>
+            <div className="grid kpis">
+              <KpiTile label={label('receivable')} value={money(k.finance.receivableMinor)} sub={`${t('kpi.overdue')} ${money(k.finance.overdueMinor)}`} subTone={k.finance.overdueMinor ? 'bad' : undefined} />
+              <KpiTile label={label('overdue60')} value={money(k.finance.overdue60Minor)} tone={k.finance.overdue60Minor ? 'bad' : undefined} />
+              <KpiTile label={label('cash')} value={money(k.finance.cashMinor)} sub={`${t('kpi.burn')} ${money(k.finance.burnMinor)}${t('kpi.perMonth')}`} />
+              <KpiTile label={label('runway')} value={k.finance.runwayMonths === null ? '—' : t('kpi.months', { n: decimal(k.finance.runwayMonths) })} tone={(k.finance.runwayMonths ?? 99) < 2 ? 'bad' : undefined} />
+              <KpiTile label={label('backlog')} value={money(k.finance.backlogMinor)} />
+              <KpiTile label={label('retentions')} value={money(k.finance.retentionsMinor)} />
+              <KpiTile label={label('cpi')} value={ratio(k.finance.cpi)} tone={(k.finance.cpi ?? 1) < 1 ? 'bad' : undefined} />
+            </div>
+          </details>
         </Panel>
       ) : <p className="notice info small">{t('kpi.noMoney')}</p>}
 
-      <Panel title={t('kpi.planningTitle')}>
-        <div className="grid kpis">
+      <Panel title={t('kpi.planningTitle')} className="kpi-section">
+        <div className="grid kpi-4">
           <KpiTile label={label('spi')} value={ratio(k.planning.spi)} tone={(k.planning.spi ?? 1) < 0.9 ? 'bad' : undefined} sub={t('kpi.sitesBehind', { n: k.planning.sitesBehind })} />
-          <KpiTile label={label('lateMilestones')} value={k.planning.lateMilestones} tone={k.planning.lateMilestones ? 'bad' : undefined} />
-          <KpiTile label={label('onTime')} value={pct(k.planning.onTimePct)} sub={t('kpi.reached', { n: k.planning.reached })} />
-          <KpiTile label={label('avgDelay')} value={days(k.planning.avgDelayDays)} />
-          <KpiTile label={t('kpi.activeSites')} value={k.planning.activeSites} />
+          <KpiTile label={label('lateMilestones')} value={k.planning.lateMilestones} tone={k.planning.lateMilestones ? 'bad' : undefined} sub={t('kpi.activeSitesN', { n: k.planning.activeSites })} />
+          <KpiTile label={label('onTime')} value={pct(k.planning.onTimePct)} sub={<Delta now={k.planning.onTimePct} before={p?.planning.onTimePct} show={pct} points />} />
+          <KpiTile label={label('avgDelay')} value={days(k.planning.avgDelayDays)} sub={<Delta now={k.planning.avgDelayDays} before={p?.planning.avgDelayDays} show={days} lowerIsBetter />} />
         </div>
       </Panel>
 
-      <Panel title={t('kpi.fieldTitle')}>
+      <Panel title={t('kpi.fieldTitle')} className="kpi-section">
         <div className="grid kpi-4">
-          <KpiTile label={t('kpi.reports')} value={k.field.reports} sub={t('kpi.photos', { n: k.field.photos })} />
+          <KpiTile label={t('kpi.reports')} value={k.field.reports} sub={<Delta now={k.field.reports} before={p?.field.reports} show={String} />} />
+          <KpiTile label={t('kpi.incidents')} value={k.field.openIncidents} tone={k.field.criticalIncidents ? 'bad' : undefined} sub={<Delta now={k.field.newIncidents} before={p?.field.newIncidents} show={(n) => t('kpi.newN', { n })} lowerIsBetter />} />
           <KpiTile label={t('kpi.toReview')} value={k.field.toReview} tone={k.field.toReview ? 'brand' : undefined} sub={`${t('kpi.reviewDelay')} ${k.field.reviewHours === null ? '—' : t('kpi.hours', { n: k.field.reviewHours })}`} />
-          <KpiTile label={label('rejected')} value={pct(k.field.rejectedPct)} />
-          <KpiTile label={t('kpi.incidents')} value={k.field.openIncidents} tone={k.field.criticalIncidents ? 'bad' : undefined} sub={t('kpi.critical', { n: k.field.criticalIncidents, created: k.field.newIncidents })} />
-          <KpiTile label={label('resolve')} value={days(k.field.resolveDays)} />
-          <KpiTile label={label('checklists')} value={pct(k.field.checklistsCompletePct)} sub={t('kpi.count', { n: k.field.checklists })} />
-          <KpiTile label={label('reserves')} value={pct(k.field.deliveryReservesPct)} sub={t('kpi.deliveries', { n: k.field.deliveries })} />
           <KpiTile label={t('kpi.compliance')} value={pct(k.compliance.pct)} tone={k.compliance.expired ? 'bad' : undefined} sub={t('kpi.expired', { n: k.compliance.expired, soon: k.compliance.expiringSoon })} />
         </div>
+        <details className="kpi-more">
+          <summary>{t('kpi.more', { n: 4 })}</summary>
+          <div className="grid kpis">
+            <KpiTile label={label('rejected')} value={pct(k.field.rejectedPct)} />
+            <KpiTile label={label('resolve')} value={days(k.field.resolveDays)} />
+            <KpiTile label={label('checklists')} value={pct(k.field.checklistsCompletePct)} sub={t('kpi.count', { n: k.field.checklists })} />
+            <KpiTile label={label('reserves')} value={pct(k.field.deliveryReservesPct)} sub={t('kpi.deliveries', { n: k.field.deliveries })} />
+          </div>
+        </details>
       </Panel>
 
       <div className="grid-2">
         {k.finance ? (
           <Panel title={t('kpi.trendMoney')}>
-            <BarChart categories={months} locale={locale} label={t('kpi.trendMoney')} series={[
-              { values: k.trend.map((row) => row.invoiced ?? 0), color: 'var(--data-muted)', name: t('kpi.invoiced') },
-              { values: k.trend.map((row) => row.collected ?? 0), color: 'var(--data-4)', name: t('kpi.collected') },
-              { values: k.trend.map((row) => row.spent ?? 0), color: 'var(--data-3)', name: t('kpi.spent') },
-            ]} />
-            <Legend items={[{ label: t('kpi.invoiced'), color: 'var(--data-muted)' }, { label: t('kpi.collected'), color: 'var(--data-4)' }, { label: t('kpi.spent'), color: 'var(--data-3)' }]} />
+            <NetChart categories={months} locale={locale} label={t('kpi.trendMoney')} format={money}
+              inValues={k.trend.map((row) => row.collected ?? 0)} outValues={k.trend.map((row) => row.spent ?? 0)}
+              names={{ in: t('kpi.collected'), out: t('kpi.spent'), net: t('kpi.net') }} />
+            <Legend items={[{ label: t('kpi.collected'), color: 'var(--data-4)' }, { label: t('kpi.spent'), color: 'var(--data-3)' }, { label: t('kpi.net'), color: 'var(--ink)' }]} />
           </Panel>
         ) : null}
         <Panel title={t('kpi.trendField')}>
@@ -150,5 +158,22 @@ function Indicators() {
       </Panel>
       <p className="faint xsmall">{t('kpi.definitionsNote')}</p>
     </div>
+  );
+}
+
+/** The change against the period just before: green when it is better, red when worse, never invented. */
+function Delta<T extends number | null | undefined>({ now, before, show, lowerIsBetter, points }: { now: T; before: T | undefined; show: (value: NonNullable<T>) => string; lowerIsBetter?: boolean; points?: boolean }) {
+  const { t } = useI18n();
+  if (now === null || now === undefined || before === null || before === undefined) return <span>{t('kpi.noBefore')}</span>;
+  const diff = (now as number) - (before as number);
+  // Small counts read better as a difference (« +17 ») than as a percentage (« +1700 % »).
+  const pctChange = !points && Math.abs(before as number) >= 10 ? Math.round((diff / Math.abs(before as number)) * 100) : null;
+  const better = diff === 0 ? null : (diff > 0) !== Boolean(lowerIsBetter);
+  const text = diff === 0 ? '=' : points ? `${diff > 0 ? '+' : ''}${diff} pts` : pctChange === null ? `${diff > 0 ? '+' : ''}${diff}` : `${diff > 0 ? '▲' : '▼'} ${Math.abs(pctChange)} %`;
+  return (
+    <span className="k-delta">
+      <span className={`badge ${better === null ? '' : better ? 'ok' : 'bad'}`}>{text}</span>
+      <span>{t('kpi.before', { value: show(before as NonNullable<T>) })}</span>
+    </span>
   );
 }

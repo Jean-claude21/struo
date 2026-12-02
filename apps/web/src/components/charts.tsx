@@ -147,6 +147,63 @@ export function BarChart({ categories, series, height = 220, locale, label, high
   );
 }
 
+/** Spec 090: money in above the line, money out below, the month's balance as a line. Pointing a
+ *  month shows its three values. Values come from the server; only positions are computed here. */
+export function NetChart({ categories, inValues, outValues, height = 260, locale, label, format, names }: {
+  categories: string[]; inValues: number[]; outValues: number[]; height?: number; locale: string; label: string;
+  format?: (value: number) => string; names: { in: string; out: string; net: string };
+}) {
+  const [at, setAt] = useState<number | null>(null);
+  const pad = { l: 52, r: 10, t: 12, b: 26 };
+  const nets = inValues.map((value, index) => value - (outValues[index] ?? 0));
+  const max = niceMax(Math.max(1, ...inValues, ...outValues, ...nets.map(Math.abs)));
+  const iw = W - pad.l - pad.r; const ih = height - pad.t - pad.b;
+  const zero = pad.t + ih / 2;
+  const y = (value: number) => zero - (value / max) * (ih / 2);
+  const band = iw / Math.max(1, categories.length);
+  const barW = Math.min(30, band * .6);
+  const cx = (index: number) => pad.l + band * index + band / 2;
+  const show = format ?? ((value: number) => compact(value, locale));
+  const line = nets.map((value, index) => `${index ? 'L' : 'M'}${cx(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ');
+  const key = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (event.key === 'ArrowRight') { event.preventDefault(); setAt((current) => Math.min(categories.length - 1, (current ?? -1) + 1)); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); setAt((current) => Math.max(0, (current ?? categories.length) - 1)); }
+    if (event.key === 'Escape') setAt(null);
+  };
+  const tipX = at === null ? 0 : Math.min(Math.max(cx(at), pad.l + 80), W - pad.r - 80);
+  return (
+    <div className="chart-wrap">
+      <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} tabIndex={0} onKeyDown={key} onMouseLeave={() => setAt(null)} onBlur={() => setAt(null)}>
+        {[1, .5, -.5, -1].map((ratio) => (
+          <g key={ratio}>
+            <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(ratio * max)} y2={y(ratio * max)} />
+            <text x={pad.l - 8} y={y(ratio * max) + 4} textAnchor="end">{compact(Math.abs(ratio * max), locale)}</text>
+          </g>
+        ))}
+        <line x1={pad.l} x2={W - pad.r} y1={zero} y2={zero} stroke="var(--ink)" opacity=".45" />
+        {categories.map((category, index) => (
+          <g key={category + index} onMouseEnter={() => setAt(index)} onTouchStart={() => setAt(index)} opacity={at === null || at === index ? 1 : .55}>
+            <rect x={pad.l + band * index} y={pad.t} width={band} height={ih} fill={at === index ? 'var(--sunken)' : 'transparent'} />
+            <rect className="chart-bar" style={{ animationDelay: `${index * 30}ms` }} x={cx(index) - barW / 2} y={y(inValues[index] ?? 0)} width={barW} height={Math.max(1, zero - y(inValues[index] ?? 0))} rx="3" fill="var(--data-4)" />
+            <rect className="chart-bar down" style={{ animationDelay: `${index * 30}ms` }} x={cx(index) - barW / 2} y={zero} width={barW} height={Math.max(1, y(-(outValues[index] ?? 0)) - zero)} rx="3" fill="var(--data-3)" />
+            <text x={cx(index)} y={height - 8} textAnchor="middle" className={at === index ? 'on' : undefined}>{category}</text>
+          </g>
+        ))}
+        <path d={line} fill="none" stroke="var(--ink)" strokeWidth="2.2" strokeLinejoin="round" className="chart-draw" pathLength={1} />
+        {nets.map((value, index) => <circle key={index} cx={cx(index)} cy={y(value)} r={at === index ? 5 : 3} fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />)}
+      </svg>
+      {at !== null ? (
+        <div className="chart-tip" style={{ left: `${(tipX / W) * 100}%` }} role="status">
+          <b>{categories[at]}</b>
+          <span><i style={{ background: 'var(--data-4)' }} />{names.in} <b className="num">{show(inValues[at] ?? 0)}</b></span>
+          <span><i style={{ background: 'var(--data-3)' }} />{names.out} <b className="num">{show(outValues[at] ?? 0)}</b></span>
+          <span><i className="dash" />{names.net} <b className="num">{show(nets[at] ?? 0)}</b></span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Horizontal comparison bars with their value (budget vs spent vs collected…). */
 export function HBars({ items, format }: { items: { label: string; value: number; color: string }[]; format: (value: number) => string }) {
   const max = Math.max(1, ...items.map((item) => item.value));

@@ -284,8 +284,12 @@ export const getIndicators = createServerFn({ method: 'GET' })
     act(async (actor) => {
       const { db } = runtime();
       const period = periodOf(data);
-      const [kpis, settings] = await Promise.all([core.companyKpis(db, actor, period), core.getSettings(db, actor)]);
-      return { kpis, currency: settings.currencyCode, role: actor.role };
+      // Spec 090: the period just before, of the same length, to say whether things got better.
+      const day = 86_400_000;
+      const length = Math.round((Date.parse(period.to) - Date.parse(period.from)) / day) + 1;
+      const before = { from: new Date(Date.parse(period.from) - length * day).toISOString().slice(0, 10), to: new Date(Date.parse(period.from) - day).toISOString().slice(0, 10) };
+      const [kpis, previous, settings] = await Promise.all([core.companyKpis(db, actor, period), core.companyKpis(db, actor, before), core.getSettings(db, actor)]);
+      return { kpis, previous, currency: settings.currencyCode, role: actor.role };
     }),
   );
 
