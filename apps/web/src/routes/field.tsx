@@ -92,9 +92,13 @@ function FieldApp() {
   }, [refresh]);
   useEffect(() => { if (online) void refresh(); }, [online, refresh]);
   useEffect(() => {
-    // Only while the page is seen: a phone left open must not keep the database awake.
-    const timer = window.setInterval(() => { if (navigator.onLine && document.visibilityState === 'visible') void refresh(); }, 60_000);
-    return () => window.clearInterval(timer);
+    // Spec 091: no timer. The field app reads again when the phone comes back to it (at most once a
+    // minute) and when the network returns; a phone left open lets the database sleep.
+    let last = Date.now();
+    const again = () => { if (navigator.onLine && document.visibilityState === 'visible' && Date.now() - last > 60_000) { last = Date.now(); void refresh(); } };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); };
   }, [refresh]);
 
   const sites = snapshot?.projects ?? [];
