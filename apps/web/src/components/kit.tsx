@@ -22,11 +22,11 @@ export function PageHeader({ title, text, children }: { title: ReactNode; text?:
   );
 }
 
-export function Panel({ title, sub, actions, children, flush, className, style }: {
-  title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string; style?: CSSProperties;
+export function Panel({ title, sub, actions, children, flush, className, style, id }: {
+  title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string; style?: CSSProperties; id?: string;
 }) {
   return (
-    <section className={`panel ${className ?? ''}`} style={style}>
+    <section className={`panel ${className ?? ''}`} style={style} id={id}>
       {title || actions ? (
         <div className="panel-h">
           {title ? <h2>{title}</h2> : null}

@@ -715,7 +715,7 @@ function LabourTab({ data }: { data: Data }) {
       <Panel title={t('crew.labourTitle')} sub={t('crew.labourSub')}>
         {labour ? (
           <div className="stack">
-            <div className="grid">
+            <div className="grid kpis">
               <KpiTile label={t('crew.labourDays')} value={labour.days} />
               <KpiTile label={t('crew.labourPeople')} value={labour.workers} />
               {data.canRates && labour.costMinor !== null ? <KpiTile label={t('crew.labourCost')} value={money(labour.costMinor)} tone="brand" /> : null}
@@ -753,7 +753,7 @@ function ChangesTab({ data }: { data: Data }) {
   const shape = { draft: 'todo', sent: 'review', accepted: 'done', refused: 'late' } as const;
   return (
     <div className="stack">
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile label={t('changes.budget')} value={money(c.budgetMinor)} />
         <KpiTile label={t('changes.accepted')} value={money(c.acceptedMinor)} sub={c.daysAdded ? t('changes.daysAdded', { n: c.daysAdded }) : undefined} />
         <KpiTile label={t('changes.pending')} value={money(c.pendingMinor)} tone={c.pendingMinor ? 'bad' : undefined} />

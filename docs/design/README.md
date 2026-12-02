@@ -39,8 +39,10 @@ categorical range (terracotta, slate blue, site green, plum, rose, teal, ochre, 
 - Hairline borders first; a soft shadow only for what floats (menus, a report card over a photo).
 - **Never an accent bar on the top (or side) edge of a card**: a highlighted card is marked by a label
   and a filled button, not by a coloured border.
-- Buttons: filled terracotta for the main action, ink for the secondary strong action, outlined or
-  underlined text for the rest.
+- Buttons: **one filled terracotta button per screen** (the main action); `secondary` is neutral (ink
+  text, grey border), `ghost` for row actions. The top bar keeps « Créer » as its only orange (spec 088).
+- Motion (spec 088): pages settle in from a visible state (320 ms, ease-out), KPI tiles follow in
+  sequence, menus drop from their trigger; nothing moves with `prefers-reduced-motion`.
 
 ## Dark mode
 

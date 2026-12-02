@@ -4,7 +4,7 @@
 // cell renamed by double click, a menu per row (right click or « … »), an empty state that offers to
 // clear the filters, and a card list on phones (a table is not shrunk, it is re-laid out).
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Ellipsis, Plus, SearchX, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Ellipsis, Plus, Inbox, SearchX, X } from 'lucide-react';
 import { useI18n } from '@/i18n/index.tsx';
 import { ContextMenu, EmptyState, menuAt, type MenuAt } from '../kit.tsx';
 import { groupRows, type FieldDef, type ViewState } from './engine.ts';
@@ -86,7 +86,7 @@ export function DataTable<T>({
       return <EmptyState icon={SearchX} title={t('ui.noResults')} text={t('views.noResultsFiltered')}
         action={<button type="button" className="btn secondary" onClick={() => update({ filters: [], q: '' })}><X size={15} />{t('views.clearFilters')}</button>} />;
     }
-    return <>{empty ?? <EmptyState icon={SearchX} title={t('ui.noResults')} text={t('ui.noResultsText')} />}</>;
+    return <>{empty ?? <EmptyState icon={Inbox} title={t('ui.emptyTitle')} text={t('ui.emptyText')} />}</>;
   }
   const extraCols = (bulkActions ? 1 : 0) + (rowMenu ? 1 : 0);
 

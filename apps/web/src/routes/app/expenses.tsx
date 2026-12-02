@@ -4,10 +4,10 @@
 import { can } from '@struo/core/permissions';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { Download, PieChart, Trash2, TrendingUp } from 'lucide-react';
+import { Download, PieChart, Trash2, TrendingUp, WalletCards } from 'lucide-react';
 import { ExpenseDialog } from '@/components/forms.tsx';
 import { BarChart, compact, Donut, Legend } from '@/components/charts.tsx';
-import { KpiTile, PageHeader, Panel, Progress, useToast } from '@/components/kit.tsx';
+import { EmptyState, KpiTile, PageHeader, Panel, Progress, useToast } from '@/components/kit.tsx';
 import { DateText, formatMoney } from '@/components/ui.tsx';
 import { DataTable, type Column } from '@/components/views/DataTable.tsx';
 import { applyView, useViewState, type FieldDef } from '@/components/views/engine.ts';
@@ -72,7 +72,7 @@ function Expenses() {
       <PageHeader title={t('expenses.title')} text={t('exp.subtitle')}>
         {canWrite && data.projects.length ? <ExpenseDialog projects={data.projects} currency={data.currency} /> : null}
       </PageHeader>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile label={t('expenses.spent')} value={money(totalSpent)} tone="brand" />
         <KpiTile label={t('expenses.invoiced')} value={money(totalInvoiced)} />
         <KpiTile icon={TrendingUp} label={t('expenses.margin')} value={totalInvoiced ? `${Math.round(((totalInvoiced - totalSpent) / totalInvoiced) * 100)} %` : '—'} sub={money(totalInvoiced - totalSpent)} subTone={totalInvoiced - totalSpent < 0 ? 'bad' : 'ok'} />
@@ -118,6 +118,7 @@ function Expenses() {
       <div>
         <ViewToolbar rows={data.expenses} fields={fields} state={view.state} update={view.update} columns saved={view.saved} onSave={view.saveView} onRemoveSaved={view.removeView} onRenameSaved={view.renameView} />
         <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id}
+          empty={<div className="panel"><EmptyState icon={WalletCards} title={t('ui.emptyExpenses')} text={t('ui.emptyExpensesText')} /></div>}
           groupHeader={(_, groupRows) => <b className="num small">{money(groupRows.reduce((sum, row) => sum + row.amountMinor, 0))}</b>}
           bulkActions={(ids, clear) => (
             <>
