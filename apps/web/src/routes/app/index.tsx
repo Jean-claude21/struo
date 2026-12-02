@@ -4,12 +4,13 @@ import { MaterialRequests } from '@/components/MaterialRequests.tsx';
 // and clients; the engineer sees weather, phases and what to review; the accountant sees what to
 // collect and what to fix; the site lead is sent to the field app.
 import { createFileRoute, getRouteApi, Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import {
   Camera, CloudRain, FileText, FolderKanban, HardHat, Receipt, Sun, TriangleAlert, Users, Wallet, ClipboardCheck, CalendarClock,
 } from 'lucide-react';
 import { AlertList, alertsFor } from '@/components/AlertList.tsx';
 import { AskCard } from '@/components/Intelligence.tsx';
-import { AreaChart, Legend } from '@/components/charts.tsx';
+import { AreaChart, Legend, Sparkline } from '@/components/charts.tsx';
 import { EmptyState, KpiTile, Panel, Progress, StatusChip, useRelative, type Shape } from '@/components/kit.tsx';
 import { DateText, formatMoney, Money } from '@/components/ui.tsx';
 import { getDashboard } from '@/features/office/server.ts';
@@ -63,16 +64,6 @@ function Today() {
 }
 
 // ---------------------------------------------------------------- shared blocks
-
-function ActionCards({ data }: { data: Data }) {
-  const { t } = useI18n();
-  const mine = alertsFor(data.alerts, data.role);
-  return (
-    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined} id="today-list">
-      <AlertList alerts={mine} limit={5} />
-    </Panel>
-  );
-}
 
 function Sites({ data }: { data: Data }) {
   const { t } = useI18n();
@@ -170,6 +161,92 @@ function Clients({ data }: { data: Data }) {
   );
 }
 
+// ---------------------------------------------------------------- shared v2 blocks (spec 089)
+
+type Group = 'all' | 'money' | 'field' | 'docs';
+const GROUP_OF: Record<string, Exclude<Group, 'all'>> = {
+  invoice_overdue: 'money', collection_gap: 'money',
+  document_expired: 'docs', document_expiring: 'docs', document_to_fix: 'docs',
+  milestone_late: 'field', incident_open: 'field', reports_to_review: 'field', task_late: 'field',
+};
+
+/** « To handle today », filterable by kind (money, field, documents). */
+function ToHandle({ data }: { data: Data }) {
+  const { t } = useI18n();
+  const [group, setGroup] = useState<Group>('all');
+  const mine = alertsFor(data.alerts, data.role);
+  const count = (g: Group) => (g === 'all' ? mine.length : mine.filter((alert) => GROUP_OF[alert.kind] === g).length);
+  const shown = group === 'all' ? mine : mine.filter((alert) => GROUP_OF[alert.kind] === group);
+  const groups = (['all', 'money', 'field', 'docs'] as const).filter((g) => g === 'all' || count(g) > 0);
+  return (
+    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined} id="today-list"
+      actions={groups.length > 2 ? (
+        <div className="chip-filter" role="tablist" aria-label={t('today.filter')}>
+          {groups.map((g) => (
+            <button key={g} type="button" role="tab" aria-selected={group === g} className={group === g ? 'on' : undefined} onClick={() => setGroup(g)}>
+              {t(`today.groups.${g}` as MessageKey)} <span className="num">{count(g)}</span>
+            </button>
+          ))}
+        </div>
+      ) : undefined}>
+      <AlertList alerts={shown} limit={6} />
+    </Panel>
+  );
+}
+
+/** The headline figure: cash expected in 30 days, its curve over the next 13 weeks, its low point. */
+function HeroCash({ data, money }: { data: Data; money: (minor: number) => string }) {
+  const { t, locale } = useI18n();
+  const cash = data.cash!;
+  const low = cash.lowest.balanceMinor;
+  const week = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${cash.lowest.weekFrom}T12:00:00`));
+  return (
+    <button type="button" className="kpi-tile kpi-hero" onClick={() => { window.location.href = '/app/finance?tab=cash'; }}>
+      <span className="k-label">{t('cash.in', { n: 30 })}</span>
+      <span className="hero-row">
+        <span className={`k-value num ${cash.d30 < 0 ? 'bad' : ''}`}>{money(cash.d30)}</span>
+        <Sparkline values={cash.weeks} color="var(--hero-line)" width={200} height={52} />
+      </span>
+      <span className={`k-sub ${low < 0 ? 'bad' : ''}`}>{low < 0 ? t('cash.lowestShort', { amount: money(low) }) : t('today.lowPoint', { amount: money(low), week })}</span>
+    </button>
+  );
+}
+
+/** Sites as cards: photo, real progress against the planned share of time, health. */
+function SiteCards({ data }: { data: Data }) {
+  const { t } = useI18n();
+  const sites = data.insights.sites.filter((site) => site.status === 'active' || site.status === 'suspended').slice(0, 4);
+  if (!sites.length) return null;
+  return (
+    <Panel title={t('today.sites')} sub={t('today.plannedHint')} actions={<Link to="/app/projects" className="btn ghost small">{t('ui.seeAll')}</Link>} flush>
+      <div className="ts-cards">
+        {sites.map((site) => {
+          const planned = site.plannedPct;
+          const delta = planned === null ? null : site.progressPct - planned;
+          const late = delta !== null && delta < -3;
+          return (
+            <Link key={site.id} to="/app/projects/$projectId" params={{ projectId: site.id }} className="ts-card">
+              <span className="sc-photo">
+                {site.coverId ? <img src={`/api/files/photo/${site.coverId}`} alt="" loading="lazy" /> : <FolderKanban size={22} />}
+                <StatusChip shape={site.health === 'critical' ? 'late' : SITE_SHAPE[site.status] ?? 'todo'} label={t(`status.${site.status}` as MessageKey)} />
+              </span>
+              <span className="sc-name"><span className="sc-code">{site.code}</span> <b className="trunc">{site.name}</b></span>
+              <span className="sc-bar" aria-hidden="true">
+                <i className={late ? 'late' : ''} style={{ width: `${site.progressPct}%` }} />
+                {planned !== null && planned > 0 && planned < 100 ? <em style={{ left: `${planned}%` }} /> : null}
+              </span>
+              <span className="sc-foot">
+                <span><b className="num">{site.progressPct} %</b>{planned !== null ? ` · ${t('today.planned', { pct: planned })}` : ''}</span>
+                {delta !== null ? <span className={late ? 'bad-text' : 'ok-text'}>{delta > 0 ? '+' : ''}{delta} pts</span> : null}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
 // ---------------------------------------------------------------- manager (owner, admin)
 
 function Manager({ data }: { data: Data }) {
@@ -181,55 +258,59 @@ function Manager({ data }: { data: Data }) {
   const cumulative = (values: number[]) => values.reduce<number[]>((acc, value) => [...acc, (acc.at(-1) ?? 0) + value], []);
   const collected = cumulative(cash.map((item) => item.collected));
   const invoiced = cumulative(cash.map((item) => item.invoiced));
+  const f = data.finance;
+  const overduePct = f && f.receivableMinor > 0 ? Math.round((f.overdueMinor / f.receivableMinor) * 100) : 0;
   return (
     <>
       <PaymentClaims claims={data.claims} canWrite={data.role !== 'engineer'} onDone={() => { window.location.reload(); }} compact />
-      {data.finance ? (
-        <div className="grid kpis">
-          <KpiTile icon={Wallet} label={t('dashboard.receivable')} value={money(data.finance.receivableMinor)} tone="brand" sub={`${t('dashboard.overdue')} ${money(data.finance.overdueMinor)}`} subTone={data.finance.overdueMinor ? 'bad' : undefined} />
-          <KpiTile label={t('today.dueSoon')} value={money(data.finance.dueSoonMinor)} sub={t('today.collectedRate', { pct: data.finance.collectedPct })} />
-          {data.cash ? (
-            <KpiTile label={t('cash.in', { n: 30 })} value={money(data.cash.d30)} tone={data.cash.d30 < 0 ? 'bad' : undefined}
-              sub={data.cash.lowest.balanceMinor < 0 ? t('cash.lowestShort', { amount: money(data.cash.lowest.balanceMinor) }) : t('cash.forecastHint')} subTone={data.cash.lowest.balanceMinor < 0 ? 'bad' : undefined}
-              onClick={() => { window.location.href = '/app/finance?tab=cash'; }} />
-          ) : <KpiTile label={t('dashboard.cash')} value={money(data.finance.cashMinor)} tone={data.finance.cashMinor < 0 ? 'bad' : undefined} sub={t('today.cashHint')} />}
-          <KpiTile label={t('today.projectedMargin')} value={data.finance.projectedMarginPct === null ? '—' : `${data.finance.projectedMarginPct} %`}
-            tone={data.finance.projectedMarginPct !== null && data.finance.projectedMarginPct < 10 ? 'bad' : undefined}
-            sub={t('today.currentMargin', { pct: data.finance.marginPct ?? 0 })} />
+      {f ? (
+        <div className="grid kpis kpis-hero">
+          {data.cash ? <HeroCash data={data} money={money} /> : null}
+          <button type="button" className="kpi-tile" onClick={() => { window.location.href = '/app/finance'; }}>
+            <span className="k-label"><Wallet size={15} />{t('dashboard.receivable')}</span>
+            <span className={`k-value num ${money(f.receivableMinor).length > 11 ? 'long' : ''}`}>{money(f.receivableMinor)}</span>
+            <span className="k-split" aria-hidden="true"><i style={{ width: `${100 - overduePct}%` }} /><i className="bad" style={{ width: `${overduePct}%` }} /></span>
+            <span className={`k-sub ${f.overdueMinor ? 'bad' : ''}`}>{f.overdueMinor ? t('today.overdueShort', { amount: money(f.overdueMinor) }) : t('today.nothingLate')}</span>
+            {f.dueSoonMinor ? <span className="k-sub">{t('today.dueSoonShort', { amount: money(f.dueSoonMinor) })}</span> : null}
+          </button>
+          <KpiTile label={t('today.projectedMargin')} value={f.projectedMarginPct === null ? '—' : `${f.projectedMarginPct} %`}
+            tone={f.projectedMarginPct !== null && f.projectedMarginPct < 10 ? 'bad' : undefined}
+            sub={t('today.currentMargin', { pct: f.marginPct ?? 0 })} />
           <KpiTile icon={HardHat} label={t('crew.tile')} value={data.crew.workers} sub={t('crew.tileSub', { sites: data.crew.sites })} onClick={() => { window.location.href = '/app/crew'; }} />
         </div>
       ) : null}
       <div className="grid-main">
-        <ActionCards data={data} />
+        <ToHandle data={data} />
+        <div className="stack loose">
+          {cash.length ? (
+            <Panel title={t('today.cashTitle')} sub={t('today.cashSub', { amount: money(collected.at(-1) ?? 0) })}>
+              <AreaChart labels={cash.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')}
+                format={money} gap partial names={{ main: t('today.collected'), compare: t('today.invoiced'), gap: t('today.gapToCollect') }} height={200} />
+              <Legend items={[{ label: t('today.collected'), color: 'var(--data-1)' }, { label: t('today.invoiced'), color: 'var(--ink-faint)', dashed: true }, { label: t('today.gapToCollect'), color: 'color-mix(in srgb, var(--bad) 30%, transparent)' }]} />
+            </Panel>
+          ) : null}
+          {data.insights.risk.length ? (
+            <Panel title={t('today.risk')} sub={t('today.riskSub')}>
+              <div className="risk-list">
+                {data.insights.risk.slice(0, 4).map((client) => (
+                  <div key={client.clientId} className="risk-row">
+                    <span className="trunc">{client.clientName}</span>
+                    <Progress value={client.score} tone={client.score >= 60 ? 'bad' : client.score >= 30 ? 'warn' : 'ok'} label={false} />
+                    <b className={`num ${client.score >= 60 ? 'bad-text' : client.score >= 30 ? 'warn-text' : 'ok-text'}`}>{client.score}</b>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          ) : null}
+        </div>
+      </div>
+      <SiteCards data={data} />
+      <div className="grid-main">
+        <Photos data={data} />
         <Clients data={data} />
       </div>
       <SitesMap sites={data.insights.sites} />
       <AskCard initial={ask} />
-      <div className="grid-main">
-        {cash.length ? (
-          <Panel title={t('today.cashTitle')} sub={t('today.cashSub', { amount: money(collected.at(-1) ?? 0) })}>
-            <AreaChart labels={cash.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')}
-              format={money} gap partial names={{ main: t('today.collected'), compare: t('today.invoiced'), gap: t('today.gapToCollect') }} />
-            <Legend items={[{ label: t('today.collected'), color: 'var(--data-1)' }, { label: t('today.invoiced'), color: 'var(--ink-faint)', dashed: true }, { label: t('today.gapToCollect'), color: 'color-mix(in srgb, var(--bad) 30%, transparent)' }, { label: t('today.monthInProgress'), color: 'var(--ink-faint)', dashed: true }]} />
-          </Panel>
-        ) : <span />}
-        <Sites data={data} />
-      </div>
-      {data.insights.risk.length ? (
-        <Panel title={t('today.risk')} sub={t('today.riskSub')} flush>
-          <div className="table-wrap"><table>
-            <tbody>{data.insights.risk.slice(0, 5).map((client) => (
-              <tr key={client.clientId}>
-                <td style={{ fontWeight: 600 }}>{client.clientName}</td>
-                <td style={{ width: '40%' }}><Progress value={client.score} tone={client.score >= 60 ? 'bad' : client.score >= 30 ? 'warn' : 'ok'} label={false} /></td>
-                <td className="num" style={{ fontWeight: 700, color: client.score >= 60 ? 'var(--bad)' : client.score >= 30 ? 'var(--warn)' : 'var(--ok)' }}>{client.score} / 100</td>
-                <td className="right muted small">{client.overdueMinor ? `${money(client.overdueMinor)} · ${t('ui.lateDays', { n: client.maxOverdueDays })}` : '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        </Panel>
-      ) : null}
-      <Photos data={data} />
     </>
   );
 }
@@ -265,7 +346,7 @@ function Engineer({ data }: { data: Data }) {
             </div>
           </div>
         </Panel>
-        <ActionCards data={data} />
+        <ToHandle data={data} />
       </div>
       <Photos data={data} />
     </>
@@ -312,7 +393,7 @@ function Accountant({ data }: { data: Data }) {
       ) : null}
       <PaymentClaims claims={data.claims} canWrite onDone={() => { window.location.reload(); }} compact />
       <div className="grid-main">
-        <ActionCards data={data} />
+        <ToHandle data={data} />
         <Panel title={t('today.lastPayments')} flush>
           {data.payments.length ? data.payments.map((payment) => (
             <div key={payment.id} className="row nowrap small" style={{ padding: '.55rem 1rem', borderBottom: '1px solid var(--divider)' }}>
