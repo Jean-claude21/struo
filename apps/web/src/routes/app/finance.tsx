@@ -3,10 +3,10 @@ import { PaymentClaims } from '@/components/PaymentClaims.tsx';
 import { CashForecast } from '@/components/CashForecast.tsx';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { BellRing, Ban, Copy, Download, Eye, FileText, Kanban, Table2, TriangleAlert, Wallet } from 'lucide-react';
+import { BellRing, Ban, Copy, Download, Eye, FileText, Kanban, Plus, Receipt, Table2, TriangleAlert, Wallet } from 'lucide-react';
 import { InvoiceDialog, PaymentDialog, ReminderDialog } from '@/components/forms.tsx';
 import { StatementDialog } from '@/components/StatementDialog.tsx';
-import { Drawer, KpiTile, MenuItem, MenuSep, Modal, PageHeader, Panel, StatusChip, useRelative, useToast, type Shape } from '@/components/kit.tsx';
+import { Drawer, EmptyState, KpiTile, MenuItem, MenuSep, Modal, PageHeader, Panel, StatusChip, useRelative, useToast, type Shape } from '@/components/kit.tsx';
 import { DateText, formatMoney, Money, Tabs } from '@/components/ui.tsx';
 import { Board } from '@/components/views/Board.tsx';
 import { DataTable, type Column } from '@/components/views/DataTable.tsx';
@@ -86,17 +86,17 @@ function Finance() {
 
   const rows = applyView(data.invoices, fields, view.state);
   const columns: Column<Invoice>[] = [
-    { key: 'number', label: t('finance.invoice'), width: 190, cell: (row) => <span className="row tight nowrap"><FileText size={14} style={{ color: 'var(--ink-faint)' }} />{row.number}</span> },
-    { key: 'stage', label: t('fin.stage'), width: 170, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
-    { key: 'site', label: t('fin.site'), width: 220, cell: (row) => row.projectName },
-    { key: 'client', label: t('fin.client'), width: 180, cell: (row) => row.clientName ?? '—' },
-    { key: 'issued', label: t('fin.issued'), width: 120, cell: (row) => <DateText value={row.issuedOn} /> },
-    { key: 'due', label: t('fin.due'), width: 150, cell: (row) => (
+    { key: 'number', label: t('finance.invoice'), width: 160, cell: (row) => <span className="row tight nowrap"><FileText size={14} style={{ color: 'var(--ink-faint)' }} />{row.number}</span> },
+    { key: 'stage', label: t('fin.stage'), width: 130, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
+    { key: 'site', label: t('fin.site'), width: 210, cell: (row) => row.projectName },
+    { key: 'client', label: t('fin.client'), width: 170, cell: (row) => row.clientName ?? '—' },
+    { key: 'balance', label: t('fin.balance'), width: 165, align: 'right', cell: (row) => (row.balanceMinor ? <b style={{ fontWeight: 600 }}><Money minor={row.balanceMinor} currency={row.currencyCode} /></b> : <span className="faint">—</span>) },
+    { key: 'due', label: t('fin.due'), width: 170, cell: (row) => (
       <span style={{ color: stageOf(row) === 'overdue' ? 'var(--bad)' : undefined }}>
         <DateText value={row.dueOn} />{stageOf(row) === 'overdue' ? ` · ${t('ui.lateDays', { n: row.overdueDays })}` : ''}
       </span>) },
     { key: 'net', label: t('fin.net'), width: 150, align: 'right', cell: (row) => <Money minor={row.netMinor} currency={row.currencyCode} /> },
-    { key: 'balance', label: t('fin.balance'), width: 150, align: 'right', cell: (row) => <b style={{ fontWeight: 600 }}><Money minor={row.balanceMinor} currency={row.currencyCode} /></b> },
+    { key: 'issued', label: t('fin.issued'), width: 120, cell: (row) => <DateText value={row.issuedOn} /> },
     { key: 'reminders', label: t('fin.reminders'), width: 140, cell: (row) => (row.lastReminderAt ? `${row.reminders} · ${ago(row.lastReminderAt)}` : '—') },
   ];
 
@@ -130,7 +130,7 @@ function Finance() {
           </>
         ) : null}
       </PageHeader>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={Wallet} label={t('dashboard.receivable')} value={money(data.summary.receivableMinor)} tone="brand" sub={t('fin.overdueCount', { n: overdue.length })} subTone={overdue.length ? 'bad' : undefined} />
         <KpiTile label={t('fin.collectionRate')} value={`${netTotal ? Math.round((paidTotal / netTotal) * 100) : 0} %`} sub={`${money(paidTotal)} / ${money(netTotal)}`} />
         <KpiTile icon={TriangleAlert} label={t('fin.overdueAmount')} value={money(overdueMinor)} tone={overdueMinor ? 'bad' : undefined} />
@@ -184,6 +184,7 @@ function Finance() {
             />
           ) : (
             <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id}
+              empty={<div className="panel"><EmptyState icon={Receipt} title={t('ui.emptyInvoices')} text={t('ui.emptyInvoicesText')} action={canWrite ? <a className="btn" href="/app/finance?new=1"><Plus size={15} />{t('shell.newInvoice')}</a> : undefined} /></div>}
               onRowClick={(row) => (row.status === 'draft' ? void router.navigate({ to: '/app/invoices/$invoiceId', params: { invoiceId: row.id } }) : setOpenId(row.id))}
               rowMenu={invoiceMenu}
               bulkActions={(ids) => <button type="button" className="btn small" onClick={() => exportCsv(ids)}><Download size={14} />{t('fin.exportCsv')}</button>} />

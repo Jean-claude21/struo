@@ -1,8 +1,8 @@
 import { can } from '@struo/core/permissions';
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { CalendarRange, FolderOpen, HardHat, Kanban, LayoutGrid, Table2 } from 'lucide-react';
+import { CalendarRange, FolderKanban, FolderOpen, Plus, HardHat, Kanban, LayoutGrid, Table2 } from 'lucide-react';
 import { EndHint } from '@/components/SiteBits.tsx';
-import { Avatar, MenuItem, PageHeader, Progress as Bar, StatusChip, useToast, type Shape } from '@/components/kit.tsx';
+import { Avatar, EmptyState, MenuItem, PageHeader, Progress as Bar, StatusChip, useToast, type Shape } from '@/components/kit.tsx';
 import { Board } from '@/components/views/Board.tsx';
 import { DataTable, type Column } from '@/components/views/DataTable.tsx';
 import { applyView, useViewState, type FieldDef } from '@/components/views/engine.ts';
@@ -88,6 +88,7 @@ function Projects() {
           modes={[{ value: 'grid', label: t('views.grid'), icon: LayoutGrid }, { value: 'table', label: t('views.table'), icon: Table2 }, { value: 'board', label: t('views.board'), icon: Kanban }]} />
         {view.state.mode === 'table' ? (
           <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id} onRowClick={open}
+            empty={<div className="panel"><EmptyState icon={FolderKanban} title={t('ui.emptySites')} text={t('ui.emptySitesText')} action={canWrite ? <a className="btn" href="/app/projects?new=1"><Plus size={15} />{t('shell.newSite')}</a> : undefined} /></div>}
             onRename={canWrite ? (row, name) => patch(row, { name }, { name: row.name }) : undefined} renameOf={(row) => row.name}
             rowMenu={(row, close) => (
               <>

@@ -58,7 +58,9 @@ test('the call-back form asks only the name and a way to reach', async ({ page }
 
 test('the legal pages open and fit @visual', async ({ page }, info) => {
   for (const path of ['/mentions-legales', '/confidentialite', '/cookies', '/conditions', '/traitement-donnees']) {
-    await page.goto(path);
+    // WebKit: the router finishes its first navigation after « load »; starting the next page before
+    // that is reported as an interrupted navigation. Wait until the page has settled.
+    await page.goto(path, { waitUntil: 'networkidle' });
     await expect(page.locator('.ed-doc-hero h1')).toBeVisible();
     await expect(page.locator('body')).toContainText('contact@kete.digital');
     await fitsWidth(page);

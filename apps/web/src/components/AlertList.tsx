@@ -52,7 +52,7 @@ export function AlertList({ alerts, limit }: { alerts: Alert[]; limit?: number }
           <div key={`${alert.kind}-${alert.target}-${index}`} className="alert-row">
             <span className={`badge ${alert.severity}`}>{t(`alerts.severity.${alert.severity}`)}</span>
             <span className="grow">{t(`alerts.${alert.kind}`, params)}</span>
-            <a href={target(alert)} className="btn secondary small">{t('app.open')}</a>
+            <a href={target(alert)} className="btn ghost small alert-open">{t('app.open')}</a>
           </div>
         );
       })}

@@ -34,6 +34,10 @@ function Today() {
   const first = viewer.name.split(' ')[0];
   const dateLine = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const role = data.role;
+  const mine = alertsFor(data.alerts, role);
+  const critical = mine.filter((alert) => alert.severity === 'critical').length;
+  const summary = !mine.length ? t('today.summaryNone') : mine.length === 1 ? t('today.summaryOne')
+    : critical === 1 ? t('today.summaryCriticalOne', { n: mine.length }) : critical > 1 ? t('today.summaryCriticalMany', { n: mine.length, critical }) : t('today.summaryMany', { n: mine.length });
   return (
     <div className="stack loose">
       <div className="page-head">
@@ -43,6 +47,11 @@ function Today() {
           {data.subscription.plan.code === 'trial' ? (
             <p className={data.subscription.trialExpired ? 'error' : 'muted small'}>
               {data.subscription.trialExpired ? t('dashboard.trialExpired') : t('dashboard.trialEnds', { date: new Intl.DateTimeFormat(locale).format(new Date(data.subscription.trialEndsAt)) })}
+            </p>
+          ) : null}
+          {role !== 'site_lead' ? (
+            <p className={`today-summary ${critical ? 'is-bad' : mine.length ? 'is-warn' : 'is-ok'}`}>
+              <i aria-hidden="true" />{summary}{mine.length ? <a href="#today-list">{t('today.summarySee')}</a> : null}
             </p>
           ) : null}
           {data.subscription.paymentDue ? <p className="error">{t('settings.paymentDue')} <a href="/app/settings">{t('settings.payNow')}</a></p> : null}
@@ -59,7 +68,7 @@ function ActionCards({ data }: { data: Data }) {
   const { t } = useI18n();
   const mine = alertsFor(data.alerts, data.role);
   return (
-    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined}>
+    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined} id="today-list">
       <AlertList alerts={mine} limit={5} />
     </Panel>
   );
@@ -176,7 +185,7 @@ function Manager({ data }: { data: Data }) {
     <>
       <PaymentClaims claims={data.claims} canWrite={data.role !== 'engineer'} onDone={() => { window.location.reload(); }} compact />
       {data.finance ? (
-        <div className="grid">
+        <div className="grid kpis">
           <KpiTile icon={Wallet} label={t('dashboard.receivable')} value={money(data.finance.receivableMinor)} tone="brand" sub={`${t('dashboard.overdue')} ${money(data.finance.overdueMinor)}`} subTone={data.finance.overdueMinor ? 'bad' : undefined} />
           <KpiTile label={t('today.dueSoon')} value={money(data.finance.dueSoonMinor)} sub={t('today.collectedRate', { pct: data.finance.collectedPct })} />
           {data.cash ? (
@@ -234,7 +243,7 @@ function Engineer({ data }: { data: Data }) {
   const late = data.alerts.filter((alert) => alert.kind === 'milestone_late').length;
   return (
     <>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={ClipboardCheck} label={t('desk.inbox')} value={ops.reportsToReview} tone={ops.reportsToReview ? 'brand' : undefined} onClick={() => { window.location.href = '/app/field'; }} />
         <KpiTile icon={TriangleAlert} label={t('dashboard.openIncidents')} value={ops.openIncidents} tone={ops.openIncidents ? 'bad' : undefined} onClick={() => { window.location.href = '/app/field?tab=incidents'; }} />
         <KpiTile icon={CalendarClock} label={t('planning.late')} value={late} tone={late ? 'bad' : undefined} onClick={() => { window.location.href = '/app/planning'; }} />
@@ -288,7 +297,7 @@ function Accountant({ data }: { data: Data }) {
   const docs = data.alerts.filter((alert) => alert.kind.startsWith('document_')).length;
   return (
     <>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={Wallet} label={t('today.collectedMonth')} value={money(thisMonth)} tone="brand" onClick={() => { window.location.href = '/app/finance'; }} />
         <KpiTile icon={Receipt} label={t('dashboard.receivable')} value={data.finance ? money(data.finance.receivableMinor) : '—'} />
         <KpiTile icon={TriangleAlert} label={t('dashboard.overdue')} value={data.finance ? money(data.finance.overdueMinor) : '—'} tone={data.finance?.overdueMinor ? 'bad' : undefined} />

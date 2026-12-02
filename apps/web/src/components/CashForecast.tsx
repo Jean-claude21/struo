@@ -30,7 +30,7 @@ export function CashForecast({ canWrite }: { canWrite: boolean }) {
   const tone = (value: number) => (value < 0 ? 'bad' : undefined);
   return (
     <div className="stack loose">
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={Landmark} label={t('cash.today')} value={money(forecast.start.balanceMinor)} sub={forecast.start.estimated ? t('cash.estimated') : t('cash.bankOn', { date: forecast.start.on ? short(forecast.start.on) : '' })} />
         <KpiTile icon={Landmark} label={t('cash.in', { n: 30 })} value={money(forecast.at.d30)} tone={tone(forecast.at.d30) ?? 'brand'} />
         <KpiTile icon={Landmark} label={t('cash.in', { n: 60 })} value={money(forecast.at.d60)} tone={tone(forecast.at.d60)} />

@@ -82,7 +82,7 @@ function Indicators() {
       ) : <p className="notice info small">{t('kpi.noMoney')}</p>}
 
       <Panel title={t('kpi.planningTitle')}>
-        <div className="grid">
+        <div className="grid kpis">
           <KpiTile label={label('spi')} value={ratio(k.planning.spi)} tone={(k.planning.spi ?? 1) < 0.9 ? 'bad' : undefined} sub={t('kpi.sitesBehind', { n: k.planning.sitesBehind })} />
           <KpiTile label={label('lateMilestones')} value={k.planning.lateMilestones} tone={k.planning.lateMilestones ? 'bad' : undefined} />
           <KpiTile label={label('onTime')} value={pct(k.planning.onTimePct)} sub={t('kpi.reached', { n: k.planning.reached })} />

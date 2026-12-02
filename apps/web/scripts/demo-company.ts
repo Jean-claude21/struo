@@ -376,7 +376,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
 
   // ---------------------------------------------------------------- expenses
   const SUPPLIERS = {
-    materials: [['Ciment CPJ 45', 'Cimenterie du Golfe', 'sacs', 5_500], ['Fer à béton HA 8/10/12', 'Quincaillerie Centrale', 'tonnes', 620_000], ['Agglos de 15', 'Briqueterie Agoè', 'unités', 350],
+    materials: [['Ciment CPJ 45', 'Cimenterie du Golfe', 'sacs', 5_500], ['Fer à béton HA 8/10/12', 'Quincaillerie Centrale', 'tonnes', 620_000], ['Agglos de 15', 'Briqueterie du Nord', 'unités', 350],
       ['Sable lagunaire', 'Carrière Aképé', 'voyages', 95_000], ['Gravier 5/15', 'Carrière Aképé', 'voyages', 165_000], ['Bois de coffrage', 'Scierie du Port', 'lots', 240_000]],
     labour: [['Équipe maçons', 'Tâcherons', 'semaines', 420_000], ['Ferrailleurs', 'Tâcherons', 'semaines', 260_000], ['Manœuvres', 'Tâcherons', 'semaines', 180_000]],
     equipment: [['Location bétonnière', 'Loc-Matériel Pro', 'jours', 25_000], ['Pompe à béton', 'Béton Express', 'coulages', 350_000], ['Location étais', 'Loc-Matériel Pro', 'semaines', 85_000]],
