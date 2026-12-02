@@ -15,7 +15,7 @@ has the history to compute it.
 | 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip), client country with flag | ✅ |
 | 5 | Site sheet: its own menu, office view / client view, what blocks | ✅ |
 | 6 | « What happens when you issue » on an invoice, engineer report review (checks read from the report) | ✅ (chain: see below) |
-| 7 | First start (country, currency, VAT, live preview, first steps) and the phone layout | ⏳ |
+| 7 | First start (country with flag, currency and VAT that follow, live preview, first steps); phone layout done in steps 2–3 | ✅ |
 
 ## Step 1 — hero
 
@@ -88,3 +88,11 @@ share of time), screenshots of invoices, sites and clients.
   owner → client → payment). The product does not record who prepared a draft invoice nor when the
   client opened it per invoice; drawing that chain would show invented steps. It needs those events
   recorded first (a later spec).
+
+## Step 7 — first start
+
+- The country select shows its flag; currency and VAT follow the country (the presets that already
+  existed in `countries.ts`).
+- Beside the form, the company's space builds itself while the person types: initials, name, flag,
+  currency, empty figures, and the first steps (create the company, import from Excel, invite a site
+  lead, first photo report, client space link), each one a real feature.
