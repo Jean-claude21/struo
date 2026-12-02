@@ -680,6 +680,16 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
   .blockers { grid-template-columns: 1fr; }
 }
 
+.consequences { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.consequences li { display: grid; grid-template-columns: 30px 1fr; gap: .6rem; align-items: start; font-size: .92rem; color: var(--ink-2); }
+.consequences svg { width: 30px; height: 30px; padding: 7px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); box-sizing: border-box; }
+
+.checks { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); padding: .8rem .9rem; display: flex; flex-direction: column; gap: .45rem; }
+.checks-h { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+/* report checks */
+.rc-row { display: grid; grid-template-columns: 20px 110px minmax(0, 1fr) auto; gap: .55rem; align-items: center; font-size: .88rem; padding: .35rem 0; border-top: 1px solid var(--divider); }
+@media (max-width: 600px) { .rc-row { grid-template-columns: 20px minmax(0, 1fr) auto; } .rc-row .muted { grid-column: 2 / -1; } }
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }

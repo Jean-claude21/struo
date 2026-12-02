@@ -14,7 +14,7 @@ has the history to compute it.
 | 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ✅ |
 | 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip), client country with flag | ✅ |
 | 5 | Site sheet: its own menu, office view / client view, what blocks | ✅ |
-| 6 | Progress claim approval chain (« what happens when you approve »), engineer report review (checks against evidence) | ⏳ |
+| 6 | « What happens when you issue » on an invoice, engineer report review (checks read from the report) | ✅ (chain: see below) |
 | 7 | First start (country, currency, VAT, live preview, first steps) and the phone layout | ⏳ |
 
 ## Step 1 — hero
@@ -75,3 +75,16 @@ share of time), screenshots of invoices, sites and clients.
   client sees (no costs, no margins).
 - « What blocks »: the site's most pressing alert, worded short, with « Open »; « Also open » lists the
   next ones. The site's alerts come with the page (`listAlerts`, filtered on the site).
+
+## Step 6 — issue and review
+
+- Issuing an invoice lists what follows, all true in the code: the next number of the series and the
+  invoice frozen, the client notified in the site's space when they have their link (`notifyClient`),
+  the due date and the « To handle » alert if unpaid, the retention deducted and followed.
+- Reviewing a report shows four checks read from the report: photos dated when taken, position
+  recorded, progress step (a jump above 25 points or a step back is « to look at »), text or voice note.
+  « Struo flags, you decide »: a check never blocks the approval.
+- Not built: the full approval chain with every person and date (field → engineer → accountant →
+  owner → client → payment). The product does not record who prepared a draft invoice nor when the
+  client opened it per invoice; drawing that chain would show invented steps. It needs those events
+  recorded first (a later spec).

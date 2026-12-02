@@ -5,9 +5,10 @@
 import { can } from '@struo/core/permissions';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, FileText, Loader2, Plus, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, Check, FileCheck2, FileText, Loader2, PiggyBank, Plus, Send, Trash2, Type } from 'lucide-react';
 import { Modal, PageHeader, Panel, StatusChip, useToast } from '@/components/kit.tsx';
 import { DateText, formatMoney, parseMoney } from '@/components/ui.tsx';
+import { formatDate } from '@/components/ui.tsx';
 import { deleteDraftInvoice, getInvoiceEditor, issueInvoice, saveDraftInvoice } from '@/features/office/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
 
@@ -267,7 +268,15 @@ function InvoiceEditor() {
       <Modal open={issuing} onClose={() => setIssuing(false)} title={t('inv.issueTitle')}
         footer={(<><button type="button" className="btn secondary" onClick={() => setIssuing(false)}>{t('app.cancel')}</button>
           <button type="button" className="btn" onClick={() => void issue()}>{t('inv.issueConfirm', { amount: money(edit.netMinor) })}</button></>)}>
-        <p style={{ margin: 0 }}>{t('inv.issueText')}</p>
+        <div className="stack" style={{ gap: '.6rem' }}>
+          <b>{t('inv.whenIssued')}</b>
+          <ul className="consequences">
+            <li><FileCheck2 size={16} />{t('inv.c1')}</li>
+            <li><Send size={16} />{t('inv.c2', { site: edit.projectCode })}</li>
+            <li><CalendarClock size={16} />{t('inv.c3', { date: formatDate(locale, edit.dueOn) })}</li>
+            {edit.retentionMinor ? <li><PiggyBank size={16} />{t('inv.c4', { amount: money(edit.retentionMinor) })}</li> : null}
+          </ul>
+        </div>
       </Modal>
     </div>
   );

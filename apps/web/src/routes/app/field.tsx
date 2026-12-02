@@ -1,7 +1,7 @@
 import { can } from '@struo/core/permissions';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, FileSignature, HardHat, ImageOff, Inbox, MapPin, Mic, PackageCheck, TriangleAlert } from 'lucide-react';
+import { CircleAlert, CircleCheck, ClipboardCheck, FileSignature, HardHat, ImageOff, Inbox, MapPin, Mic, PackageCheck, TriangleAlert } from 'lucide-react';
 import { Avatar, Drawer, EmptyState, MenuItem, MenuSep, Modal, PageHeader, Panel, Progress, Seg, StatusChip, useRelative, useToast, type Shape } from '@/components/kit.tsx';
 import { DateText } from '@/components/ui.tsx';
 import { Board } from '@/components/views/Board.tsx';
@@ -162,6 +162,7 @@ function FieldDesk() {
                 <div className="row small muted"><Avatar name={selected.authorName} />{t('field.by', { name: selected.authorName })}
                   {selected.latitude !== null ? <a href={`https://www.openstreetmap.org/?mlat=${selected.latitude}&mlon=${selected.longitude}#map=17/${selected.latitude}/${selected.longitude}`} target="_blank" rel="noreferrer">{t('field.gps')}</a> : null}
                 </div>
+                {canReview && selected.status === 'submitted' ? <ReportChecks report={selected} /> : null}
                 {canReview && selected.status === 'submitted' ? (
                   <>
                     <div className="pair">
@@ -328,6 +329,36 @@ function FieldDesk() {
           </div>
         ) : null}
       </Drawer>
+    </div>
+  );
+}
+
+// Spec 089: what the engineer checks before approving, read from the report itself. A check that
+// fails is « to look at », never a refusal: the engineer decides.
+function ReportChecks({ report }: { report: Report }) {
+  const { t } = useI18n();
+  const from = report.phaseProgressPct ?? 0;
+  const to = report.progressPct;
+  const step = to === null ? null : to - from;
+  const checks: { label: string; text: string; ok: boolean }[] = [
+    { label: t('checks.photos'), text: report.photos.length ? t('checks.photosOk', { n: report.photos.length }) : t('checks.photosNone'), ok: report.photos.length > 0 },
+    { label: t('checks.place'), text: report.latitude !== null ? t('checks.placeOk') : t('checks.placeNone'), ok: report.latitude !== null },
+    ...(step === null ? [] : [{ label: t('checks.progress'), text: step < 0 ? t('checks.progressBack', { n: -step }) : step > 25 ? t('checks.progressJump', { n: step }) : t('checks.progressOk', { n: step }), ok: step >= 0 && step <= 25 }]),
+    { label: t('checks.words'), text: report.note || report.hasAudio ? t('checks.wordsOk') : t('checks.wordsNone'), ok: Boolean(report.note || report.hasAudio) },
+  ];
+  const met = checks.filter((check) => check.ok).length;
+  return (
+    <div className="checks">
+      <div className="checks-h"><b>{t('checks.title')}</b><span className="muted small">{t('checks.met', { n: met, total: checks.length })}</span></div>
+      {checks.map((check) => (
+        <div key={check.label} className="rc-row">
+          {check.ok ? <CircleCheck size={17} className="ok-text" /> : <CircleAlert size={17} className="warn-text" />}
+          <b>{check.label}</b>
+          <span className="muted">{check.text}</span>
+          <span className={`badge ${check.ok ? 'ok' : 'warn'}`}>{check.ok ? t('checks.ok') : t('checks.look')}</span>
+        </div>
+      ))}
+      <p className="xsmall muted" style={{ margin: 0 }}>{t('checks.youDecide')}</p>
     </div>
   );
 }
