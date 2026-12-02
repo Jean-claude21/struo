@@ -5,7 +5,7 @@ import { BrandMark } from '@/components/BrandMark.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
-  BarChart3, Building2, CalendarRange, ChevronsUpDown, FileText, FolderKanban, HardHat, Home, LogOut, Menu, Monitor, Moon, Palette, Plus,
+  BarChart3, Building2, CalendarRange, Camera, ChevronRight, ChevronsUpDown, FileText, FolderKanban, HardHat, Home, LogOut, Menu, Monitor, Moon, Palette, Plus,
   Keyboard, ListChecks, MonitorDown, MailWarning, Sparkles, Receipt, Search, Settings, Shield, Sun, UserRound, Users, Wallet, WalletCards, Contact, type LucideIcon,
 } from 'lucide-react';
 import { LanguageSwitch } from '@/components/PublicHeader.tsx';
@@ -15,6 +15,7 @@ import { Avatar, MenuItem, Modal, Popover } from '@/components/kit.tsx';
 import { authClient } from '@/features/auth/client.ts';
 import { clearSnapshot } from '@/features/field/store.ts';
 import { getShell, selectCompany } from '@/features/shell/server.ts';
+import { getNavCounts } from '@/features/office/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { applyTheme, readTheme, type Theme } from '@/lib/theme.ts';
 import { AnnouncementBar, FeedbackButton, OfficeLicenceBar } from '@/components/Platform.tsx';
@@ -58,40 +59,83 @@ function OfficeError({ error }: { error: unknown }) {
   );
 }
 
-type NavItem = { to: string; key: MessageKey; icon: LucideIcon; exact?: boolean; screen?: Screen };
-const WORK: NavItem[] = [
-  { to: '/app', key: 'shell.today', icon: Home, exact: true, screen: 'today' },
-  { to: '/app/projects', key: 'shell.sites', icon: FolderKanban, screen: 'projects' },
-  { to: '/app/planning', key: 'shell.planning', icon: CalendarRange, screen: 'planning' },
-  { to: '/app/tasks', key: 'tasks.nav', icon: ListChecks, screen: 'tasks' },
-  { to: '/app/crew', key: 'crew.nav', icon: HardHat, screen: 'crew' },
-  { to: '/app/indicators', key: 'kpi.navLabel', icon: BarChart3, screen: 'indicators' },
-  { to: '/app/field', key: 'shell.field', icon: HardHat, screen: 'field' },
-  { to: '/app/finance', key: 'shell.finance', icon: Wallet, screen: 'finance' },
-  { to: '/app/expenses', key: 'shell.expenses', icon: WalletCards, screen: 'expenses' },
-  { to: '/app/documents', key: 'shell.documents', icon: FileText, screen: 'documents' },
-];
-const COMPANY: NavItem[] = [
-  { to: '/app/clients', key: 'shell.clients', icon: Contact, screen: 'clients' },
-  { to: '/app/team', key: 'shell.team', icon: Users, screen: 'team' },
-  { to: '/app/intelligence', key: 'ai.navLabel', icon: Sparkles, screen: 'intelligence' },
-  { to: '/app/settings', key: 'shell.settings', icon: Settings, screen: 'settings' },
+type Counter = 'field' | 'planning' | 'finance' | 'documents' | 'tasks';
+type NavItem = { to: string; key: MessageKey; icon: LucideIcon; exact?: boolean; screen?: Screen; counter?: Counter };
+type NavSection = { id: string; key: MessageKey; items: NavItem[] };
+// Spec 089: the menu in sections that speak the trade; a counter shows what waits for someone.
+const SECTIONS: NavSection[] = [
+  { id: 'pilot', key: 'shell.secPilot', items: [
+    { to: '/app', key: 'shell.today', icon: Home, exact: true, screen: 'today' },
+    { to: '/app/indicators', key: 'kpi.navLabel', icon: BarChart3, screen: 'indicators' },
+  ] },
+  { id: 'sites', key: 'shell.secSites', items: [
+    { to: '/app/projects', key: 'shell.sites', icon: FolderKanban, screen: 'projects' },
+    { to: '/app/planning', key: 'shell.planning', icon: CalendarRange, screen: 'planning', counter: 'planning' },
+    { to: '/app/tasks', key: 'tasks.nav', icon: ListChecks, screen: 'tasks', counter: 'tasks' },
+    { to: '/app/field', key: 'shell.field', icon: Camera, screen: 'field', counter: 'field' },
+    { to: '/app/crew', key: 'crew.nav', icon: HardHat, screen: 'crew' },
+  ] },
+  { id: 'money', key: 'shell.secMoney', items: [
+    { to: '/app/finance', key: 'shell.finance', icon: Wallet, screen: 'finance', counter: 'finance' },
+    { to: '/app/expenses', key: 'shell.expenses', icon: WalletCards, screen: 'expenses' },
+  ] },
+  { id: 'docs', key: 'shell.secDocs', items: [
+    { to: '/app/documents', key: 'shell.documents', icon: FileText, screen: 'documents', counter: 'documents' },
+  ] },
+  { id: 'company', key: 'shell.company', items: [
+    { to: '/app/clients', key: 'shell.clients', icon: Contact, screen: 'clients' },
+    { to: '/app/team', key: 'shell.team', icon: Users, screen: 'team' },
+    { to: '/app/intelligence', key: 'ai.navLabel', icon: Sparkles, screen: 'intelligence' },
+    { to: '/app/settings', key: 'shell.settings', icon: Settings, screen: 'settings' },
+  ] },
 ];
 const MOBILE: NavItem[] = [
   { to: '/app', key: 'shell.today', icon: Home, exact: true, screen: 'today' },
   { to: '/app/projects', key: 'shell.sites', icon: FolderKanban, screen: 'projects' },
-  { to: '/app/planning', key: 'shell.planning', icon: CalendarRange, screen: 'planning' },
-  { to: '/app/finance', key: 'shell.finance', icon: Wallet, screen: 'finance' },
-  { to: '/app/documents', key: 'shell.documents', icon: FileText, screen: 'documents' },
+  { to: '/app/finance', key: 'shell.finance', icon: Wallet, screen: 'finance', counter: 'finance' },
+  { to: '/app/field', key: 'shell.field', icon: Camera, screen: 'field', counter: 'field' },
 ];
+type Counts = Partial<Record<Counter, number>>;
+const FOLDED_KEY = 'struo.nav.folded';
 
-function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+function NavLink({ item, count, onNavigate }: { item: NavItem; count?: number; onNavigate?: () => void }) {
   const { t } = useI18n();
   return (
     <Link to={item.to} className="nav-link" activeProps={{ className: 'nav-link active' }} activeOptions={{ exact: item.exact ?? false }} onClick={onNavigate}>
       <item.icon size={17} />
       <span className="grow trunc">{t(item.key)}</span>
+      {count ? <span className="n-badge" aria-label={t('shell.waiting', { n: count })}>{count}</span> : null}
     </Link>
+  );
+}
+
+/** A section of the menu: folds and remembers it; folded, it still shows what waits. */
+function NavGroup({ section, items, counts }: { section: NavSection; items: NavItem[]; counts: Counts }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try { setOpen(!(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]).includes(section.id)); } catch { /* private mode */ }
+  }, [section.id]);
+  if (!items.length) return null;
+  const waiting = items.reduce((sum, item) => sum + (item.counter ? counts[item.counter] ?? 0 : 0), 0);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      const folded = new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]);
+      if (next) folded.delete(section.id); else folded.add(section.id);
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+    } catch { /* private mode */ }
+  };
+  return (
+    <div className="nav-group">
+      <button type="button" className="side-section" aria-expanded={open} onClick={toggle}>
+        <ChevronRight size={13} className="nav-chevron" />
+        <span className="grow">{t(section.key)}</span>
+        {!open && waiting ? <span className="n-badge">{waiting}</span> : null}
+      </button>
+      {open ? items.map((item) => <NavLink key={item.to} item={item} count={item.counter ? counts[item.counter] : undefined} />) : null}
+    </div>
   );
 }
 
@@ -121,6 +165,9 @@ function OfficeLayout() {
   const [sideOpen, setSideOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>('system');
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const [counts, setCounts] = useState<Counts>({});
+  // Read on opening and on each page change, never on a timer (the database sleeps).
+  useEffect(() => { void getNavCounts().then(setCounts).catch(() => undefined); }, [path]);
 
   useEffect(() => { setTheme(readTheme()); }, []);
   useEffect(() => { setSideOpen(false); }, [path]);
@@ -198,9 +245,7 @@ function OfficeLayout() {
             </>
           )}
         </Popover>
-        {WORK.filter(allowed).map((item) => <NavLink key={item.to} item={item} />)}
-        <div className="side-section">{t('shell.company')}</div>
-        {COMPANY.filter(allowed).map((item) => <NavLink key={item.to} item={item} />)}
+        {SECTIONS.map((section) => <NavGroup key={section.id} section={section} items={section.items.filter(allowed)} counts={counts} />)}
         <div className="side-foot">
           <a href="/field" className="btn secondary small"><HardHat size={15} />{t('shell.openField')}</a>
           {viewer.platformAdmin ? <NavLink item={{ to: '/console', key: 'shell.console', icon: Shield }} /> : null}
@@ -281,11 +326,15 @@ function OfficeLayout() {
         <FeedbackButton />
       </div>
       <nav className="mobile-nav" aria-label={t('ui.menu')}>
-        {MOBILE.filter(allowed).map((item) => (
-          <Link key={item.to} to={item.to} activeProps={{ className: 'active' }} activeOptions={{ exact: item.exact ?? false }}>
-            <item.icon size={20} />{t(item.key)}
-          </Link>
-        ))}
+        {MOBILE.filter(allowed).map((item) => {
+          const count = item.counter ? counts[item.counter] : 0;
+          return (
+            <Link key={item.to} to={item.to} activeProps={{ className: 'active' }} activeOptions={{ exact: item.exact ?? false }}>
+              <span className="m-icon"><item.icon size={20} />{count ? <span className="n-dot">{count}</span> : null}</span>{t(item.key)}
+            </Link>
+          );
+        })}
+        <button type="button" onClick={() => setSideOpen(true)}><span className="m-icon"><Menu size={20} /></span>{t('shell.more')}</button>
       </nav>
       <CommandPalette open={palette} onClose={() => setPalette(false)} role={viewer.company.role} />
       <Modal open={help} onClose={() => setHelp(false)} title={t('shell.shortcuts')}>

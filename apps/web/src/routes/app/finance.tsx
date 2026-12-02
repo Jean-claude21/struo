@@ -107,7 +107,7 @@ function Finance() {
   const overdueMinor = overdue.reduce((sum, invoice) => sum + invoice.balanceMinor, 0);
   const aging = (['notDue', 'd30', 'd60', 'd90', 'd90plus'] as const).map((bucket) => ({ ...data.aging[bucket], bucket }));
   const agingTotal = aging.reduce((sum, item) => sum + item.amount, 0);
-  const agingColors = ['#2f5f8a', '#c9932e', '#b9461e', '#9b3818', '#8e2a22'];
+  const agingColors = ['var(--age-0)', 'var(--age-1)', 'var(--age-2)', 'var(--age-3)', 'var(--age-4)'];
   const current = data.invoices.find((invoice) => invoice.id === openId) ?? null;
 
   const exportCsv = (ids: string[]) => {
