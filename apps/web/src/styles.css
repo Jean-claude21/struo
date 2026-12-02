@@ -740,6 +740,20 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
 .danger-text { color: var(--bad); }
 @media (max-width: 700px) { .phase-row { grid-template-columns: 34px minmax(0, 1fr) 34px; } .phase-state, .phase-budget { grid-column: 2; text-align: left; } }
 
+/* field home (spec 090): readable in full sun, big targets, the main gesture first */
+.fh-today { display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.1rem 1.1rem; border-radius: 18px; background: #1d241e; color: #f4f3ea; }
+.fh-tag { font-size: .8rem; font-weight: 700; color: #c3cdc3; }
+.fh-today b { font-family: 'Manrope Variable', var(--font); font-size: 1.3rem; letter-spacing: -.03em; line-height: 1.15; }
+.fh-sub { font-size: .9rem; color: #c3cdc3; }
+.fh-bar { display: block; height: 10px; border-radius: 9px; background: rgba(255, 255, 255, .18); overflow: hidden; margin-top: .4rem; }
+.fh-bar i { display: block; height: 100%; border-radius: 9px; background: #f0a27f; }
+.fh-main { display: flex; align-items: center; justify-content: center; gap: .75rem; min-height: 68px; border: 0; border-radius: 18px; background: var(--brand-btn); color: #fff; font: 800 1.12rem var(--font); cursor: pointer; box-shadow: 0 12px 24px -12px rgba(185, 70, 30, .8); }
+.fh-main:active { transform: scale(.985); }
+.fh-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.fh-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: .6rem; min-height: 92px; padding: .85rem; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--ink); font: 700 .95rem var(--font); text-align: left; cursor: pointer; }
+.fh-tile:active { background: var(--surface-2); }
+.fh-h { font-family: 'Manrope Variable', var(--font); font-size: 1.05rem; }
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
