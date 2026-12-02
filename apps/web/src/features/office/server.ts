@@ -80,15 +80,16 @@ export const getProjects = createServerFn({ method: 'GET' })
   .handler(({ data }) =>
     act(async (actor) => {
       const { db } = runtime();
-      const [projects, configuration, clients, members, settings, covers] = await Promise.all([
+      const [projects, configuration, clients, members, settings, covers, alerts] = await Promise.all([
         core.listProjects(db, actor, data),
         core.getConfiguration(db, actor),
         core.listClients(db, actor),
         core.listMembers(db, actor),
         core.getSettings(db, actor),
         core.projectCovers(db, actor),
+        core.listAlerts(db, actor),
       ]);
-      return { role: actor.role, projects, configuration, clients, members, currency: settings.currencyCode, covers };
+      return { role: actor.role, projects, configuration, clients, members, currency: settings.currencyCode, covers, alerts };
     }),
   );
 
@@ -167,7 +168,7 @@ export const getClients = createServerFn({ method: 'GET' }).handler(() =>
       core.getSettings(db, actor),
     ]);
     return {
-      role: actor.role, clients, currency: settings.currencyCode, risk: insights?.risk ?? [],
+      role: actor.role, clients, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name, clientId: project.clientId, status: project.status, progressPct: project.progressPct })),
       invoices: invoices.filter((invoice) => invoice.status === 'issued' && invoice.balanceMinor > 0)
         .map((invoice) => ({ id: invoice.id, number: invoice.number, projectId: invoice.projectId, balanceMinor: invoice.balanceMinor, overdueDays: invoice.overdueDays })),

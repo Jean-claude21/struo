@@ -508,6 +508,8 @@ export const fr = {
     new: 'Nouveau client',
     kind: 'Type',
     kinds: { individual: 'Particulier', company: 'Entreprise', public: 'Public / institution' },
+    country: 'Pays du client',
+    countryHint: 'Facultatif · son drapeau s’affiche quand il vit hors de votre pays',
     address: 'Adresse',
     projects: 'Chantiers',
     noClients: 'Aucun client.',

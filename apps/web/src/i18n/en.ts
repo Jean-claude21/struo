@@ -509,6 +509,8 @@ export const en: Catalog = {
     new: 'New client',
     kind: 'Type',
     kinds: { individual: 'Individual', company: 'Company', public: 'Public body' },
+    country: 'Client’s country',
+    countryHint: 'Optional · its flag shows when they live outside your country',
     address: 'Address',
     projects: 'Projects',
     noClients: 'No client.',

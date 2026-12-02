@@ -2,6 +2,28 @@ import type { uxFr } from './ux.fr.ts';
 
 // English messages of the design system, the view engine and the new shell (same keys as ux.fr.ts).
 export const uxEn: typeof uxFr = {
+  waiting: {
+    title: 'Waiting on',
+    none: 'Nothing waiting',
+    invoice_overdue: 'Invoice {number} unpaid · +{days} d',
+    document_expired: '{title} expired on {date}',
+    document_expiring: '{title} expires in {days} d',
+    document_to_fix: '{title} to put right',
+    milestone_late: 'Milestone « {name} » · {days} d late',
+    collection_gap: 'Collected {collected} % for {progress} % done',
+    incident_open: 'Incident: {description}',
+    task_late: 'Task « {title} » · {days} d late',
+    reports_to_review: '{count} report(s) to approve',
+    tabs: { all: 'All', running: 'In progress', blocked: 'Blocked', done: 'Done' },
+    planned: 'planned {pct} %',
+  },
+  cells: {
+    paid: 'Paid',
+    nothingPaid: 'Nothing received',
+    paidPct: '{pct} % · {left} left',
+    settled: 'Settled',
+    inDays: 'in {n} d',
+  },
   ui: {
     showLess: "Show less",
     showAllCount: "Show all ({n})",
@@ -445,6 +467,7 @@ export const uxEn: typeof uxFr = {
     due: 'Due',
     net: 'Net payable',
     balance: 'Balance',
+    paidCol: 'Paid / left',
     paid: 'Collected',
     reminders: 'Reminders',
     kind: 'Type',

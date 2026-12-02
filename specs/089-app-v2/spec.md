@@ -12,7 +12,7 @@ has the history to compute it.
 | 1 | Landing hero: a building rises while the page scrolls (plan → field → office → client), real product events, smaller buttons aligned with the app | ✅ this PR |
 | 2 | App foundations: alert colour distinct from the brand, readable orange buttons in dark mode, one data palette, navigation in sections with counters, charts you can point at | ✅ |
 | 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ✅ |
-| 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip, expandable row, totals), client country with flag | ⏳ |
+| 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip), client country with flag | ✅ |
 | 5 | Site sheet: its own menu, office view / client view, what blocks, phases timeline | ⏳ |
 | 6 | Progress claim approval chain (« what happens when you approve »), engineer report review (checks against evidence) | ⏳ |
 | 7 | First start (country, currency, VAT, live preview, first steps) and the phone layout | ⏳ |
@@ -48,3 +48,20 @@ Proof: local run at 1440×900 and 390×844 (no console error, no horizontal over
 - Action left (« To handle », filterable Money / Field / Documents, counts per kind), pulse right (cash curve you can point at, client risk).
 - Sites as cards: latest photo, real progress against the planned share of time (`plannedPct`, same rule as the indicators), gap in points.
 - No invented trend: where no history exists, no « vs last month » is shown.
+
+## Step 4 — talking tables
+
+- `components/cells.tsx`: one rendering per kind of value, everywhere: client (initials, kind, flag
+  when abroad), site (photo, code), amount with its currency (never converted), paid / left bar, due
+  date with how late or how close.
+- Client country: migration `0043_client_country.sql` (nullable ISO code on `client`, which keeps its
+  RLS policy), form field, shown as a flag only when the client lives outside the company's country.
+  Flags are static SVG files (`public/flags`, country-flag-icons, MIT, licence alongside).
+- Invoices: invoice with site photo, client, net with currency, paid / left, due chip, status.
+- Sites: tabs All / In progress / Blocked / Done with counts; « waiting on » (the most pressing alert
+  of the site, worded short) in the table and on each card; progress bar with the planned mark.
+- Not done on purpose: a totals row computed in the browser (constitution: no total computed client
+  side). The totals stay the server's KPI tiles above the table.
+
+Proof: `packages/core/tests/v2.test.ts` (country kept upper-cased, refused when not a code; planned
+share of time), screenshots of invoices, sites and clients.

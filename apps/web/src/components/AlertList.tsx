@@ -31,6 +31,29 @@ export const alertsFor = (alerts: Alert[], role: string) => {
   return kinds ? alerts.filter((alert) => kinds.includes(alert.kind)) : alerts;
 };
 
+/** The words an alert's text needs, formatted for the person (amounts, dates, incident kind). */
+export function alertParams(alert: Alert, t: (key: never, params?: Record<string, unknown>) => string, locale: string): Record<string, string | number | null> {
+  const params: Record<string, string | number | null> = { ...alert.params };
+  if (typeof params.amount === 'number' && typeof params.currency === 'string') params.amount = formatMoney(locale, params.amount, params.currency);
+  if (typeof params.date === 'string') params.date = formatDate(locale, params.date);
+  if (alert.kind === 'incident_open' && typeof params.kind === 'string') {
+    params.description = `${t(`field.kinds.${params.kind as 'other'}` as never)} — ${params.description ?? ''}`;
+  }
+  return params;
+}
+
+const SEVERITY_RANK: Record<string, number> = { critical: 0, important: 1, warning: 2, info: 3 };
+/** Spec 089: for each site, the most pressing thing it waits on (or nothing). */
+export function waitingBySite(alerts: Alert[]): Map<string, Alert> {
+  const out = new Map<string, Alert>();
+  for (const alert of alerts) {
+    if (!alert.projectId) continue;
+    const current = out.get(alert.projectId);
+    if (!current || (SEVERITY_RANK[alert.severity] ?? 9) < (SEVERITY_RANK[current.severity] ?? 9)) out.set(alert.projectId, alert);
+  }
+  return out;
+}
+
 /** The alerts of the company, worded in the person's language, most severe first. */
 export function AlertList({ alerts, limit }: { alerts: Alert[]; limit?: number }) {
   const { t, locale } = useI18n();

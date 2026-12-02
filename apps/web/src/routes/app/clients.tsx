@@ -3,12 +3,14 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { Gauge } from '@/components/charts.tsx';
-import { Avatar, Drawer, PageHeader, Progress } from '@/components/kit.tsx';
+import { Drawer, PageHeader, Progress } from '@/components/kit.tsx';
 import { DataTable, type Column } from '@/components/views/DataTable.tsx';
 import { applyView, useViewState, type FieldDef } from '@/components/views/engine.ts';
 import { ViewToolbar } from '@/components/views/Toolbar.tsx';
 import { DialogButton, Empty, ErrorText, Field, FormButtons, formData, formatMoney, orNull, useAction } from '@/components/ui.tsx';
 import { createClient, getClients, updateClient } from '@/features/office/server.ts';
+import { ClientCell } from '@/components/cells.tsx';
+import { sortedCountries } from '@/features/settings/countries.ts';
 import { useI18n } from '@/i18n/index.tsx';
 
 export const Route = createFileRoute('/app/clients')({
@@ -20,7 +22,7 @@ const KINDS = ['individual', 'company', 'public'] as const;
 type ClientRow = Awaited<ReturnType<typeof getClients>>['clients'][number];
 
 function ClientForm({ client, onDone, onCancel }: { client?: ClientRow; onDone: () => void; onCancel: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { run, error, busy } = useAction();
   return (
     <form
@@ -28,7 +30,7 @@ function ClientForm({ client, onDone, onCancel }: { client?: ClientRow; onDone: 
       onSubmit={async (event) => {
         event.preventDefault();
         const v = formData(event.currentTarget);
-        const payload = { name: v.name, kind: v.kind, email: orNull(v.email), phone: orNull(v.phone), address: orNull(v.address), notes: orNull(v.notes) };
+        const payload = { name: v.name, kind: v.kind, email: orNull(v.email), phone: orNull(v.phone), address: orNull(v.address), notes: orNull(v.notes), country: orNull(v.country) };
         const done = await run(async () => {
           if (client) await updateClient({ data: { id: client.id, patch: payload } });
           else await createClient({ data: payload });
@@ -56,6 +58,12 @@ function ClientForm({ client, onDone, onCancel }: { client?: ClientRow; onDone: 
           <input name="phone" type="tel" defaultValue={client?.phone ?? ''} />
         </Field>
       </div>
+      <Field label={t('clients.country')} hint={t('clients.countryHint')}>
+        <select name="country" defaultValue={client?.country ?? ''}>
+          <option value="">—</option>
+          {sortedCountries(locale).map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+        </select>
+      </Field>
       <Field label={t('clients.address')} hint={t('app.optional')}>
         <input name="address" defaultValue={client?.address ?? ''} />
       </Field>
@@ -92,7 +100,7 @@ function Clients() {
   const rows = applyView(data.clients, fields, view.state);
   const tone = (score: number) => (score >= 60 ? 'bad' : score >= 30 ? 'warn' : 'ok');
   const columns: Column<Row>[] = [
-    { key: 'name', label: t('clientInvite.contactName'), width: 240, cell: (row) => <span className="row tight nowrap"><Avatar name={row.name} /><b className="trunc">{row.name}</b></span> },
+    { key: 'name', label: t('clientInvite.contactName'), width: 260, cell: (row) => <ClientCell name={row.name} kind={row.kind} country={row.country} home={data.home} /> },
     { key: 'kind', label: t('clients.kind'), width: 150, cell: (row) => t(`clients.kinds.${row.kind}`) },
     { key: 'phone', label: t('app.phone'), width: 160, cell: (row) => row.phone ?? '—' },
     { key: 'email', label: t('app.email'), width: 220, cell: (row) => row.email ?? '—' },

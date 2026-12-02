@@ -1,6 +1,28 @@
 // French messages of the design system, the view engine and the new shell (spec 020-021).
 // Spread into fr.ts; ux.en.ts must have the same keys.
 export const uxFr = {
+  waiting: {
+    title: 'En attente de',
+    none: 'Rien en attente',
+    invoice_overdue: 'Facture {number} impayée · +{days} j',
+    document_expired: '{title} expiré le {date}',
+    document_expiring: '{title} expire dans {days} j',
+    document_to_fix: '{title} à régulariser',
+    milestone_late: 'Jalon « {name} » · {days} j de retard',
+    collection_gap: 'Encaissé {collected} % pour {progress} % réalisés',
+    incident_open: 'Imprévu : {description}',
+    task_late: 'Tâche « {title} » · {days} j de retard',
+    reports_to_review: '{count} rapport(s) à valider',
+    tabs: { all: 'Tous', running: 'En cours', blocked: 'Bloqués', done: 'Terminés' },
+    planned: 'prévu {pct} %',
+  },
+  cells: {
+    paid: 'Payée',
+    nothingPaid: 'Rien reçu',
+    paidPct: '{pct} % · reste {left}',
+    settled: 'Réglée',
+    inDays: 'dans {n} j',
+  },
   ui: {
     showLess: "Réduire",
     showAllCount: "Tout voir ({n})",
@@ -444,6 +466,7 @@ export const uxFr = {
     due: 'Échéance',
     net: 'Net à payer',
     balance: 'Reste',
+    paidCol: 'Payé / reste',
     paid: 'Encaissé',
     reminders: 'Relances',
     kind: 'Type',
