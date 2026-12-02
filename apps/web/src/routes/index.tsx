@@ -6,7 +6,8 @@
 // Styles under `.ed2` (classes h-), header/footer `.ed`.
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, ArrowUpRight, Camera, Check, FileCheck2, Plus, Minus, ShieldAlert, WalletCards, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Plus, Minus, X } from 'lucide-react';
+import { BuildingHero } from '@/components/BuildingHero.tsx';
 import { COUNTRY_COOKIE, sortedCountries } from '@/features/settings/countries.ts';
 import { EdFooter, EdHeader } from '@/components/Editorial.tsx';
 import { formatMoney } from '@/components/ui.tsx';
@@ -38,14 +39,6 @@ const PILLARS = [
   { key: 'o', image: 'crop-report', phone: false },
   { key: 'a', image: 'crop-attention', phone: false },
   { key: 'c', image: 'cap-client-home', phone: true },
-] as const;
-
-/** The kinds of signal Struo raises during a day (each one exists in the product). */
-const SIGNALS = [
-  { key: 's1', icon: Camera },
-  { key: 's2', icon: WalletCards },
-  { key: 's3', icon: ShieldAlert },
-  { key: 's4', icon: FileCheck2 },
 ] as const;
 
 // Starting value of one working hour per currency: an editable assumption, never a claim.
@@ -213,28 +206,6 @@ function Phone({ src, alt, className = '' }: { src: string; alt: string; classNa
   return <figure className={`h-phone ${className}`}><img src={`${IMG}/${src}.webp`} alt={alt} loading="lazy" decoding="async" /></figure>;
 }
 
-/** The hero's signature moment: the kinds of signal a company's day raises, arriving one by one. */
-function Signals() {
-  const { t } = useI18n();
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (calm()) return;
-    const timer = window.setInterval(() => setTick((n) => n + 1), 2600);
-    return () => window.clearInterval(timer);
-  }, []);
-  const shown = [0, 1, 2].map((offset) => ({ ...SIGNALS[(tick + offset) % SIGNALS.length]!, n: tick + offset }));
-  return (
-    <div className="h-signals" aria-hidden="true">
-      {shown.reverse().map((signal, index) => (
-        <div key={signal.n} className={`h-signal h-signal-${index}`}>
-          <span><signal.icon size={16} /></span>
-          <p>{t(`lp.hero.${signal.key}` as MessageKey)}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** « One company, five views »: the role switcher, which turns by itself until the visitor picks. */
 function Roles() {
   const { t } = useI18n();
@@ -359,26 +330,27 @@ function Landing() {
     <div className="ed ed2">
       <EdHeader />
       <main>
-        {/* Accroche : la promesse, puis la journée d'une entreprise qui remonte en signaux */}
-        <section className="h-hero">
-          <div className="h-hero-copy">
-            <h1>
-              <span className="h-words">{words.map((word, index) => <span key={index} style={{ ['--i' as string]: index }}>{word}</span>).flatMap((node, index) => (index ? [' ', node] : [node]))}</span>
-              <em style={{ ['--i' as string]: words.length }}>{t('lp.hero.title2')}</em>
-            </h1>
-            <p className="h-hero-lead">{t('lp.hero.lead')}</p>
-            <div className="h-hero-actions">
-              <a className="h-button h-button-orange" href="#rappel" data-umami-event="lp-call-hero">{t('lp.hero.call')} <ArrowRight size={18} aria-hidden="true" /></a>
-              <a className="h-under-link" href="#equipe" data-umami-event="lp-demo-hero">{t('lp.hero.demo')} <ArrowUpRight size={16} aria-hidden="true" /></a>
-            </div>
-            {trial.public ? <a className="h-trial-link" href="/signup" data-umami-event="lp-trial-hero">{t('lp.trial.link', { n: trial.days })} <ArrowRight size={15} aria-hidden="true" /></a> : null}
-            <ul className="h-reassure">{list('lp.hero.reassure').map((item) => <li key={item}><Check size={14} aria-hidden="true" />{item}</li>)}</ul>
-          </div>
-          <div className="h-hero-visual">
-            <Screen src="cap-owner-today" alt={t('lp.hero.officeAlt')} label={t('lp.hero.screen')} className="h-hero-screen" eager />
-            <Signals />
-          </div>
-        </section>
+        {/* Accroche : un chantier qui se construit pendant qu'on défile, du plan aux clés (spec 089) */}
+        <BuildingHero
+          label={t('lp.hero.buildLabel')}
+          counterLabel={t('lp.hero.counter')}
+          steps={([1, 2, 3, 4] as const).map((n) => ({ title: t(`lp.hero.step${n}t` as MessageKey), text: t(`lp.hero.step${n}` as MessageKey) }))}
+          events={([1, 2, 3, 4] as const).map((n) => ({ title: t(`lp.hero.event${n}t` as MessageKey), detail: t(`lp.hero.event${n}` as MessageKey) }))}
+          copy={(
+            <>
+              <h1>
+                <span className="h-words">{words.map((word, index) => <span key={index} style={{ ['--i' as string]: index }}>{word}</span>).flatMap((node, index) => (index ? [' ', node] : [node]))}</span>
+                <em style={{ ['--i' as string]: words.length }}>{t('lp.hero.title2')}</em>
+              </h1>
+              <p className="h-hero-lead">{t('lp.hero.lead')}</p>
+              <div className="hb-actions">
+                <a className="hb-btn hb-pri" href="#rappel" data-umami-event="lp-call-hero">{t('lp.hero.call')}<ArrowRight size={15} aria-hidden="true" /></a>
+                <a className="hb-btn hb-neu" href="#equipe" data-umami-event="lp-demo-hero">{t('lp.hero.demo')}<ArrowUpRight size={14} aria-hidden="true" /></a>
+                {trial.public ? <a className="hb-btn hb-gh" href="/signup" data-umami-event="lp-trial-hero">{t('lp.trial.short', { n: trial.days })}</a> : null}
+              </div>
+            </>
+          )}
+        />
 
         <div className="h-ticker" aria-hidden="true">
           <div>{[0, 1].map((copy) => <span key={copy} className="h-ticker-run">{list('lp.ticker').map((word) => <span key={word}>{word}<i /></span>)}</span>)}</div>
