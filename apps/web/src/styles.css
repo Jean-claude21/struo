@@ -576,6 +576,48 @@ dialog::backdrop { background: var(--overlay); }
 .matrix .m-cell span { position: relative; font-weight: 600; }
 .matrix .m-head { font-weight: 600; color: var(--ink-soft); font-size: .75rem; display: flex; align-items: center; }
 
+
+/* Today v2 (spec 089): one headline figure, action left, pulse right, sites with their plan */
+.grid.kpis-hero { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .grid.kpis-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-hero { grid-column: 1 / -1; } }
+.kpi-hero { --hero-line: #e0693d; background: #1d241e; border-color: #1d241e; color: #f4f3ea; text-align: left; font: inherit; cursor: pointer; }
+.kpi-hero .k-label { color: #c3cdc3; }
+.kpi-hero .k-value { color: #fff; font-size: clamp(1.6rem, 2.6vw, 2.3rem); }
+.kpi-hero .k-value.bad { color: #f08aa0; }
+.kpi-hero .k-sub { color: #c3cdc3; }
+.kpi-hero .k-sub.bad { color: #f08aa0; }
+.kpi-hero:hover { border-color: #39433a; }
+.hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.hero-row svg polyline { stroke-width: 2.4; stroke-dasharray: 600; stroke-dashoffset: 600; animation: hero-draw 1.4s cubic-bezier(.16, 1, .3, 1) .2s forwards; }
+@keyframes hero-draw { to { stroke-dashoffset: 0; } }
+button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.k-split { display: flex; height: 7px; border-radius: 9px; overflow: hidden; background: var(--surface-3); margin: .15rem 0; }
+.k-split i { display: block; height: 100%; background: var(--data-2); transform-origin: left; animation: tile-in .8s cubic-bezier(.16, 1, .3, 1) both; }
+.k-split i.bad { background: var(--bad); }
+.bad-text { color: var(--bad); } .warn-text { color: var(--warn); } .ok-text { color: var(--ok); }
+.chip-filter { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip-filter button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 2px 10px; font: 600 .8rem var(--font); cursor: pointer; transition: background var(--dur) var(--ease); }
+.chip-filter button .num { opacity: .7; font-family: var(--mono); font-size: .72rem; }
+.chip-filter button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.risk-list { display: flex; flex-direction: column; gap: .5rem; }
+.risk-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 32px; gap: .6rem; align-items: center; font-size: .88rem; }
+.risk-row b { text-align: right; }
+.ts-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ts-card { display: flex; flex-direction: column; gap: .55rem; padding: 1rem 1.1rem; color: inherit; text-decoration: none; border-right: 1px solid var(--divider); transition: background var(--dur) var(--ease); }
+.ts-card:hover { background: var(--sunken); }
+.sc-photo { position: relative; height: 110px; border-radius: 10px; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--ink-faint); }
+.sc-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+.ts-card:hover .sc-photo img { transform: scale(1.04); }
+.sc-photo .status-chip { position: absolute; left: 8px; top: 8px; background: var(--surface); border-radius: 999px; padding: 1px 8px; font-size: .78rem; }
+.sc-name { display: flex; gap: .4rem; align-items: baseline; min-width: 0; }
+.sc-code { font: 500 .75rem var(--mono); color: var(--ink-soft); flex-shrink: 0; }
+.sc-bar { display: block; position: relative; height: 8px; border-radius: 9px; background: var(--surface-3); }
+.sc-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--data-1); transform-origin: left; animation: tile-in .9s cubic-bezier(.16, 1, .3, 1) both; }
+.sc-bar i.late { background: var(--bad); }
+.sc-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.sc-foot { display: flex; justify-content: space-between; font-size: .82rem; color: var(--ink-soft); }
+@media (prefers-reduced-motion: reduce) { .hero-row svg polyline { animation: none; stroke-dashoffset: 0; } .k-split i, .sc-bar i { animation: none; } }
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }

@@ -11,7 +11,7 @@ has the history to compute it.
 |---|---|---|
 | 1 | Landing hero: a building rises while the page scrolls (plan → field → office → client), real product events, smaller buttons aligned with the app | ✅ this PR |
 | 2 | App foundations: alert colour distinct from the brand, readable orange buttons in dark mode, one data palette, navigation in sections with counters, charts you can point at | ✅ |
-| 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ⏳ |
+| 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ✅ |
 | 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip, expandable row, totals), client country with flag | ⏳ |
 | 5 | Site sheet: its own menu, office view / client view, what blocks, phases timeline | ⏳ |
 | 6 | Progress claim approval chain (« what happens when you approve »), engineer report review (checks against evidence) | ⏳ |
@@ -40,3 +40,11 @@ Proof: local run at 1440×900 and 390×844 (no console error, no horizontal over
 - The menu in five sections (Steering, Sites, Money, Documents, Company), foldable and remembered; counters for what waits: reports to approve, late milestones, late tasks, overdue invoices, documents to fix. Read by `getNavCounts` when the menu opens and on each page change, never on a timer (the database sleeps).
 - Phone bar: Today, Sites, Money, Field with their counters, and « More » opening the menu.
 - Charts: pointing (mouse, finger, arrow keys) shows the exact values; the cash curve shades what is left to collect and dots the month in progress; the line draws itself, bars rise once; reports and incidents in two charts so incidents stay readable.
+
+## Step 3 — Today
+
+- Headline tile: cash expected in 30 days, its curve over the next 13 weeks (the real forecast), its low point.
+- « Left to collect » with a bar overdue / not yet due; projected margin; people on site.
+- Action left (« To handle », filterable Money / Field / Documents, counts per kind), pulse right (cash curve you can point at, client risk).
+- Sites as cards: latest photo, real progress against the planned share of time (`plannedPct`, same rule as the indicators), gap in points.
+- No invented trend: where no history exists, no « vs last month » is shown.
