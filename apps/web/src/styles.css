@@ -2341,7 +2341,7 @@ div.lp-risk li span { color: var(--ink-soft); font-size: .92rem; }
 .ed2 .hb-visual{height:100%}
 .ed2 .hb-counter{top:4px;left:auto;right:0;text-align:right}
 .ed2 .hb-meter{margin-left:auto}
-.ed2 .hb-actions .hb-gh{display:none}
+.ed2 .hb-actions .hb-gh{padding:0 4px;min-height:32px}
 .ed2 .h-head,.ed2 .h-split,.ed2 .h-cost,.ed2 .h-field,.ed2 .h-final,.ed2 .h-before-after{grid-template-columns:1fr}
 .ed2 .h-head{gap:22px;margin-bottom:48px}
 .ed2 .h-problem-head{position:static}
