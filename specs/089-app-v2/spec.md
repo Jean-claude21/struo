@@ -10,7 +10,7 @@ has the history to compute it.
 | Step | Scope | State |
 |---|---|---|
 | 1 | Landing hero: a building rises while the page scrolls (plan → field → office → client), real product events, smaller buttons aligned with the app | ✅ this PR |
-| 2 | App foundations: alert colour distinct from the brand, readable orange buttons in dark mode, one data palette, navigation in sections with counters | ⏳ |
+| 2 | App foundations: alert colour distinct from the brand, readable orange buttons in dark mode, one data palette, navigation in sections with counters, charts you can point at | ✅ |
 | 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ⏳ |
 | 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip, expandable row, totals), client country with flag | ⏳ |
 | 5 | Site sheet: its own menu, office view / client view, what blocks, phases timeline | ⏳ |
@@ -31,3 +31,12 @@ has the history to compute it.
 
 Proof: local run at 1440×900 and 390×844 (no console error, no horizontal overflow, screenshots at
 0 %, 34 % and 100 %), `pnpm check`, e2e `public.spec.ts` on staging.
+
+## Step 2 — foundations
+
+- Alert colour `--bad` is a raspberry red (#9f1d3f, dark #f08aa0), apart from the terracotta brand.
+- Orange buttons use `--brand-btn` (#b9461e light, #c4501f dark): white text stays above 4.5:1 in dark mode (was 3.4).
+- One data palette (`--data-1…5`, `--data-muted`) and an ageing ramp (`--age-0…4`), redrawn for dark mode; no colour left hard-coded in the charts, the ageing bars or the Gantt.
+- The menu in five sections (Steering, Sites, Money, Documents, Company), foldable and remembered; counters for what waits: reports to approve, late milestones, late tasks, overdue invoices, documents to fix. Read by `getNavCounts` when the menu opens and on each page change, never on a timer (the database sleeps).
+- Phone bar: Today, Sites, Money, Field with their counters, and « More » opening the menu.
+- Charts: pointing (mouse, finger, arrow keys) shows the exact values; the cash curve shades what is left to collect and dots the month in progress; the line draws itself, bars rise once; reports and incidents in two charts so incidents stay readable.

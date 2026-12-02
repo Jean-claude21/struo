@@ -108,19 +108,22 @@ function Indicators() {
         {k.finance ? (
           <Panel title={t('kpi.trendMoney')}>
             <BarChart categories={months} locale={locale} label={t('kpi.trendMoney')} series={[
-              { values: k.trend.map((row) => row.invoiced ?? 0), color: 'var(--info, #2f5f8a)' },
-              { values: k.trend.map((row) => row.collected ?? 0), color: 'var(--ok, #3d704e)' },
-              { values: k.trend.map((row) => row.spent ?? 0), color: 'var(--warn, #a36a12)' },
+              { values: k.trend.map((row) => row.invoiced ?? 0), color: 'var(--data-muted)', name: t('kpi.invoiced') },
+              { values: k.trend.map((row) => row.collected ?? 0), color: 'var(--data-4)', name: t('kpi.collected') },
+              { values: k.trend.map((row) => row.spent ?? 0), color: 'var(--data-3)', name: t('kpi.spent') },
             ]} />
-            <Legend items={[{ label: t('kpi.invoiced'), color: 'var(--info, #2f5f8a)' }, { label: t('kpi.collected'), color: 'var(--ok, #3d704e)' }, { label: t('kpi.spent'), color: 'var(--warn, #a36a12)' }]} />
+            <Legend items={[{ label: t('kpi.invoiced'), color: 'var(--data-muted)' }, { label: t('kpi.collected'), color: 'var(--data-4)' }, { label: t('kpi.spent'), color: 'var(--data-3)' }]} />
           </Panel>
         ) : null}
         <Panel title={t('kpi.trendField')}>
-          <BarChart categories={months} locale={locale} label={t('kpi.trendField')} series={[
-            { values: k.trend.map((row) => row.reports), color: 'var(--brand)' },
-            { values: k.trend.map((row) => row.incidents), color: 'var(--bad, #8e2a22)' },
+          <p className="chart-caption">{t('kpi.reports')}</p>
+          <BarChart categories={months} locale={locale} label={t('kpi.reports')} height={150} series={[
+            { values: k.trend.map((row) => row.reports), color: 'var(--data-1)', name: t('kpi.reports') },
           ]} />
-          <Legend items={[{ label: t('kpi.reports'), color: 'var(--brand)' }, { label: t('kpi.incidents'), color: 'var(--bad, #8e2a22)' }]} />
+          <p className="chart-caption">{t('kpi.incidents')}</p>
+          <BarChart categories={months} locale={locale} label={t('kpi.incidents')} height={130} series={[
+            { values: k.trend.map((row) => row.incidents), color: 'var(--bad)', name: t('kpi.incidents') },
+          ]} />
         </Panel>
       </div>
 

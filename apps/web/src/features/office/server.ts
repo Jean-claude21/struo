@@ -22,6 +22,24 @@ const act = <T>(work: (actor: core.Actor) => Promise<T>, permission?: core.Permi
 
 // ---------------------------------------------------------------- dashboard
 
+/** Spec 089: the counters of the office menu, read when the menu opens and when the page changes
+ *  (never on a timer, so the database can sleep). Only what the person's role acts on. */
+export const getNavCounts = createServerFn({ method: 'GET' }).handler(() =>
+  act(async (actor) => {
+    const { db } = runtime();
+    const [alerts, operations] = await Promise.all([core.listAlerts(db, actor), core.operationsSummary(db, actor)]);
+    const count = (kinds: string[]) => alerts.filter((alert) => kinds.includes(alert.kind)).length;
+    const money = core.can(actor.role, 'finance.read');
+    return {
+      field: operations.reportsToReview,
+      planning: count(['milestone_late']),
+      finance: money ? count(['invoice_overdue']) : 0,
+      documents: count(['document_expired', 'document_expiring', 'document_to_fix']),
+      tasks: count(['task_late']),
+    };
+  }),
+);
+
 export const getDashboard = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db } = runtime();

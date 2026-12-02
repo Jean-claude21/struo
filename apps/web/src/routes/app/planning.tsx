@@ -22,7 +22,7 @@ export const Route = createFileRoute('/app/planning')({
 type Data = Awaited<ReturnType<typeof getPlanning>>;
 type Site = Data['gantt'][number];
 type Ms = Site['milestones'][number] & { site: Site };
-const SITE_COLORS = ['#b9461e', '#2f5f8a', '#3d704e', '#6a4ba8', '#a8445f', '#2a7a78', '#a36a12'];
+const SITE_COLORS = ['var(--data-1)', 'var(--data-2)', 'var(--data-4)', 'var(--data-5)', 'var(--data-3)', '#2a7a78', '#8a6b57'];
 
 function Planning() {
   const { t, errorText } = useI18n();

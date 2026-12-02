@@ -208,8 +208,9 @@ function Manager({ data }: { data: Data }) {
       <div className="grid-main">
         {cash.length ? (
           <Panel title={t('today.cashTitle')} sub={t('today.cashSub', { amount: money(collected.at(-1) ?? 0) })}>
-            <AreaChart labels={cash.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')} />
-            <Legend items={[{ label: t('today.collected'), color: 'var(--brand)' }, { label: t('today.invoiced'), color: 'var(--ink-faint)', dashed: true }]} />
+            <AreaChart labels={cash.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')}
+              format={money} gap partial names={{ main: t('today.collected'), compare: t('today.invoiced'), gap: t('today.gapToCollect') }} />
+            <Legend items={[{ label: t('today.collected'), color: 'var(--data-1)' }, { label: t('today.invoiced'), color: 'var(--ink-faint)', dashed: true }, { label: t('today.gapToCollect'), color: 'color-mix(in srgb, var(--bad) 30%, transparent)' }, { label: t('today.monthInProgress'), color: 'var(--ink-faint)', dashed: true }]} />
           </Panel>
         ) : <span />}
         <Sites data={data} />
@@ -292,7 +293,7 @@ function Accountant({ data }: { data: Data }) {
   const thisMonth = data.insights.cash.at(-1)?.collected ?? 0;
   const aging = data.aging;
   const buckets = ['notDue', 'd30', 'd60', 'd90', 'd90plus'] as const;
-  const colors = ['#2f5f8a', '#c9932e', '#b9461e', '#9b3818', '#8e2a22'];
+  const colors = ['var(--age-0)', 'var(--age-1)', 'var(--age-2)', 'var(--age-3)', 'var(--age-4)'];
   const total = aging ? buckets.reduce((sum, bucket) => sum + aging[bucket].amount, 0) : 0;
   const docs = data.alerts.filter((alert) => alert.kind.startsWith('document_')).length;
   return (
