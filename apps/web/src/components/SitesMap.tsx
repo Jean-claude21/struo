@@ -90,7 +90,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
           } else {
             const latitude = group.sites.reduce((sum, site) => sum + site.latitude!, 0) / group.sites.length;
             const longitude = group.sites.reduce((sum, site) => sum + site.longitude!, 0) / group.sites.length;
-            const icon = L.divIcon({ className: '', html: `<span class="site-group ${worst}">${group.sites.length}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+            const icon = L.divIcon({ className: '', html: `<span class="map-group ${worst}">${group.sites.length}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
             const marker = L.marker([latitude, longitude], { icon, title: group.sites.map((site) => site.code).join(', '), keyboard: true, riseOnHover: true })
               .on('click', () => instance.fitBounds(L.latLngBounds(group.sites.map((site) => [site.latitude!, site.longitude!] as [number, number])), { padding: [60, 60], maxZoom: 17 }))
               .addTo(instance);
