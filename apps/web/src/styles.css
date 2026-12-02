@@ -1429,8 +1429,8 @@ input[type='range'] { accent-color: var(--brand); min-height: 32px; padding: 0; 
 }
 
 /* sites map (spec 045) */
-.sites-map { display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 360px; }
-.sites-map-canvas { min-height: 360px; background: var(--surface-2); z-index: 0; }
+.sites-map { display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 320px; }
+.sites-map-canvas { min-height: 320px; background: var(--surface-2); z-index: 0; }
 .sites-map-card { border-left: 1px solid var(--line); padding: 1rem; display: flex; flex-direction: column; gap: .6rem; }
 .sites-map-card h3 { margin: 0; font-size: 1.05rem; letter-spacing: -.02em; }
 .sites-map-card p { margin: 0; display: flex; align-items: center; gap: .35rem; }
@@ -1443,7 +1443,19 @@ input[type='range'] { accent-color: var(--brand); min-height: 32px; padding: 0; 
 .site-state.bad { color: var(--bad); } .site-state.warn { color: var(--warn); } .site-state.ok { color: var(--ok); } .site-state.done { color: var(--ink-soft); }
 .bad-text { color: var(--bad); }
 .site-pin { position: relative; display: block; width: 16px; height: 16px; }
-.site-pin i { position: absolute; inset: 0; border-radius: 50%; background: var(--ok); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.site-pin i { position: absolute; inset: 0; border-radius: 50%; background: var(--ok); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: transform .2s var(--ease); }
+/* Spec 090: one shape per state, so colour is never the only signal. */
+.site-pin.bad i { border-radius: 4px; }
+.site-pin.warn i { border-radius: 3px; transform: rotate(45deg) scale(.9); }
+.site-pin:hover i { transform: scale(1.15); }
+.site-pin.warn:hover i { transform: rotate(45deg) scale(1.05); }
+.site-group { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ok); color: #fff; font: 700 .85rem var(--font); border: 3px solid #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 22%, transparent), 0 2px 6px rgba(0, 0, 0, .3); cursor: pointer; }
+.site-group.bad { background: var(--bad); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bad) 22%, transparent), 0 2px 6px rgba(0, 0, 0, .3); }
+.site-group.warn { background: #c98a12; box-shadow: 0 0 0 6px rgba(201, 138, 18, .22), 0 2px 6px rgba(0, 0, 0, .3); }
+/* A sober background in the colours of Struo: the same map, quieter. */
+.sites-map-canvas .leaflet-tile-pane { filter: grayscale(.9) sepia(.12) contrast(.92) brightness(1.04); }
+:root[data-theme='dark'] .sites-map-canvas .leaflet-tile-pane { filter: grayscale(1) invert(.9) contrast(.85) brightness(.9); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .sites-map-canvas .leaflet-tile-pane { filter: grayscale(1) invert(.9) contrast(.85) brightness(.9); } }
 .site-pin.bad i { background: var(--bad); } .site-pin.warn i { background: #c98a12; } .site-pin.done i { background: #8a928a; }
 .site-pin.on i { box-shadow: 0 0 0 5px rgba(185, 70, 30, .3), 0 1px 4px rgba(0, 0, 0, .35); }
 .site-pin b { position: absolute; left: 50%; bottom: 120%; transform: translateX(-50%); font: 500 .68rem var(--mono); color: #202820; background: rgba(255, 255, 255, .9); padding: 0 .3rem; border-radius: 3px; white-space: nowrap; }
