@@ -100,6 +100,10 @@ export const uxFr = {
     endsIn: "Fin dans {n} j",
   },
   site: {
+    phasesSub: '{done} sur {n} terminées',
+    editSite: 'Modifier le chantier',
+    editPhase: 'Modifier la phase {name}',
+    phaseState: { done: 'Terminée', running: 'En cours', next: 'À venir' },
     nextSteps: "Prochaines étapes",
     nextStepsSub: "Jalons à venir ou en retard",
     noNextSteps: "Aucun jalon à venir.",

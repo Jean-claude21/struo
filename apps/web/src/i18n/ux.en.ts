@@ -101,6 +101,10 @@ export const uxEn: typeof uxFr = {
     endsIn: "Ends in {n} d",
   },
   site: {
+    phasesSub: '{done} of {n} done',
+    editSite: 'Edit the site',
+    editPhase: 'Edit phase {name}',
+    phaseState: { done: 'Done', running: 'In progress', next: 'To come' },
     nextSteps: "Next steps",
     nextStepsSub: "Upcoming or late milestones",
     noNextSteps: "No upcoming milestone.",

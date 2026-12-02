@@ -727,6 +727,19 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
 .kpi-more[open] summary { margin-bottom: .6rem; }
 .k-delta { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 
+/* site phases (spec 090): readable rows, edited in place */
+.phase-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 130px 190px 34px; gap: .8rem; align-items: center; padding: .7rem 1rem; border-bottom: 1px solid var(--divider); }
+.phase-row.editing { background: var(--sunken); }
+.phase-n { width: 32px; height: 32px; border-radius: 8px; background: var(--surface-2); display: grid; place-items: center; font: 600 .75rem var(--mono); color: var(--ink-2); }
+.phase-main { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.phase-state { display: flex; flex-direction: column; gap: .2rem; align-items: flex-start; }
+.phase-budget { text-align: right; }
+.phase-edit { grid-column: 2 / -1; display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; padding-top: .3rem; }
+.phase-edit .field { max-width: 220px; }
+.phase-add { padding: .8rem 1rem; }
+.danger-text { color: var(--bad); }
+@media (max-width: 700px) { .phase-row { grid-template-columns: 34px minmax(0, 1fr) 34px; } .phase-state, .phase-budget { grid-column: 2; text-align: left; } }
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
