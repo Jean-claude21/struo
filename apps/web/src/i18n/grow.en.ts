@@ -602,6 +602,10 @@ export const growEn = {
     },
   },
   clientApp: {
+    yourSite: 'Your site',
+    progressDone: '{pct} % done',
+    nextLabel: 'Next step',
+    stepsTitle: 'The steps of your site',
     tabHome: "Home",
     tabReports: "Reports",
     tabInvoices: "Invoices",

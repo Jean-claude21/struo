@@ -754,6 +754,25 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
 .fh-tile:active { background: var(--surface-2); }
 .fh-h { font-family: 'Manrope Variable', var(--font); font-size: 1.05rem; }
 
+/* client space (spec 090): the company's showcase */
+.ca-hero { position: relative; height: 250px; margin: 0 -1rem 1rem; background: #1d241e; color: #fff; overflow: hidden; border-radius: 0 0 22px 22px; }
+.ca-hero.plain { height: 190px; }
+.ca-hero img { width: 100%; height: 100%; object-fit: cover; opacity: .62; display: block; }
+.ca-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(19, 32, 24, .55) 0%, rgba(19, 32, 24, 0) 35%, rgba(19, 32, 24, .88) 100%); }
+.ca-hero-top, .ca-hero-bottom { position: absolute; left: 1rem; right: 1rem; z-index: 1; display: flex; align-items: center; gap: .6rem; }
+.ca-hero-top { top: .9rem; font-size: .88rem; font-weight: 600; }
+.ca-hero-top select { background: rgba(255, 255, 255, .92); }
+.ca-hero-bottom { bottom: 1rem; align-items: flex-end; }
+.ca-logo { width: 32px; height: 32px; border-radius: 8px; background: #fff; color: var(--brand-dark); display: grid; place-items: center; font-weight: 800; font-size: .75rem; flex-shrink: 0; }
+.ca-hero-kicker { font-size: .85rem; opacity: .85; }
+.ca-hero h1 { margin: .1rem 0 0; color: #fff; font-size: 1.7rem; letter-spacing: -.04em; line-height: 1.05; }
+.ca-ring { transition: stroke-dashoffset 1.2s cubic-bezier(.16, 1, .3, 1); animation: ca-ring 1.4s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes ca-ring { from { stroke-dashoffset: 207.3; } }
+.ca-ring-text { font: 800 17px 'Manrope Variable', sans-serif; fill: #fff; }
+.ca-next { display: flex; gap: .8rem; align-items: center; }
+.ca-next-icon { width: 40px; height: 40px; border-radius: 11px; background: var(--brand-soft); color: var(--brand-dark); display: grid; place-items: center; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .ca-ring { animation: none; } }
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
