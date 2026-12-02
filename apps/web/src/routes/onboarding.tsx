@@ -9,7 +9,8 @@ import { ErrorText, Field, formData, useAction } from '@/components/ui.tsx';
 import { addConfigurationItem, createCompany, getConfiguration, removeConfigurationItem } from '@/features/settings/server.ts';
 import { getShell, selectCompany } from '@/features/shell/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
-import { COUNTRIES, countryFromLanguages, DEFAULT_COUNTRY, sortedCountries } from '@/features/settings/countries.ts';
+import { COUNTRIES, countryFromLanguages, countryName, DEFAULT_COUNTRY, sortedCountries } from '@/features/settings/countries.ts';
+import { Flag } from '@/components/cells.tsx';
 import { trackSuccess } from '@/lib/audience.ts';
 
 export const Route = createFileRoute('/onboarding')({
@@ -37,15 +38,17 @@ function Onboarding() {
   const { run, error, busy } = useAction();
   const [step, setStep] = useState(1);
   const [country, setCountry] = useState(guessCountry);
+  const [name, setName] = useState('');
   const preset = COUNTRIES[country] ?? COUNTRIES[DEFAULT_COUNTRY]!;
   const steps = [t('onb.stepCompany'), t('onb.stepTrade'), t('onb.stepTeam')];
   return (
-    <div className="public" style={{ maxWidth: 820 }}>
+    <div className="public" style={{ maxWidth: step === 1 ? 1120 : 820 }}>
       <PublicHeader signedIn />
       <div className="stepper" style={{ margin: '0 auto 1.5rem', maxWidth: 520 }}>
         {steps.map((label, index) => <span key={label} className={`st ${index + 1 === step ? 'on' : index + 1 < step ? 'done' : ''}`}><i />{label}</span>)}
       </div>
       {step === 1 ? (
+        <div className="onb-split">
         <div className="card stack loose">
           <div>{internal ? <p className="notice info small" style={{ marginTop: 0 }}>{t('internal.creating')}</p> : null}<h1 style={{ margin: 0 }}>{t('onboarding.title')}</h1><p className="muted" style={{ margin: '.3rem 0 0' }}>{t('onboarding.subtitle')}</p></div>
           <form className="stack" onSubmit={async (event) => {
@@ -58,12 +61,13 @@ function Onboarding() {
             } }), { reload: false });
             if (done) { trackSuccess('company-created'); setStep(2); }
           }}>
-            <Field label={t('onboarding.companyName')}><input name="name" required minLength={2} autoFocus /></Field>
+            <Field label={t('onboarding.companyName')}><input name="name" required minLength={2} autoFocus value={name} onChange={(event) => setName(event.target.value)} /></Field>
             <div className="form-grid">
               <Field label={t('onb.country')}>
+                <span className="flag-select"><Flag code={country} />
                 <select value={country} onChange={(event) => setCountry(event.target.value)}>
                   {sortedCountries(locale).map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-                </select>
+                </select></span>
               </Field>
               <Field label={t('onboarding.currency')}><input key={`c-${country}`} name="currencyCode" defaultValue={preset.currency} maxLength={3} required pattern="[A-Za-z]{3}" /></Field>
               <Field label={t('onboarding.vat')}><input key={`v-${country}`} name="vat" defaultValue={String(preset.vat)} inputMode="decimal" required /></Field>
@@ -76,6 +80,26 @@ function Onboarding() {
             <ErrorText error={error} />
             <button className="btn large" disabled={busy}>{t('onb.continue')}<ArrowRight size={18} /></button>
           </form>
+        </div>
+        <aside className="onb-preview" aria-label={t('onb.previewTitle')}>
+          <p className="onb-preview-h">{t('onb.previewTitle')}</p>
+          <div className="onb-app">
+            <div className="onb-app-top">
+              <span className="onb-logo">{(name.trim() || t('onb.previewName')).split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}</span>
+              <span className="grow" style={{ minWidth: 0 }}><b className="trunc" style={{ display: 'block' }}>{name.trim() || t('onb.previewName')}</b>
+                <span className="cell-sub"><Flag code={country} />{countryName(country, locale)} · {t('onb.previewMoney', { currency: preset.currency })}</span></span>
+            </div>
+            <div className="onb-app-body">
+              <div className="onb-tiles"><span><small>{t('dashboard.receivable')}</small><b className="num">0 <i className="cur">{preset.currency}</i></b></span><span><small>{t('shell.sites')}</small><b className="num">0</b></span></div>
+              <div className="onb-steps">
+                <b>{t('onb.firstSteps')}</b>
+                {(['onb.fs1', 'onb.fs2', 'onb.fs3', 'onb.fs4', 'onb.fs5'] as const).map((key, index) => (
+                  <span key={key} className={index === 0 && name.trim() ? 'done' : undefined}><i />{t(key)}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </aside>
         </div>
       ) : null}
       {step === 2 ? <TradeStep onNext={() => setStep(3)} /> : null}

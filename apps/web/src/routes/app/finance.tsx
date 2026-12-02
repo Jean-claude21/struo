@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { BellRing, Ban, Copy, Download, Eye, FileText, Kanban, Plus, Receipt, Table2, TriangleAlert, Wallet } from 'lucide-react';
 import { InvoiceDialog, PaymentDialog, ReminderDialog } from '@/components/forms.tsx';
 import { StatementDialog } from '@/components/StatementDialog.tsx';
+import { ClientCell, DueCell, MoneyCell, PaidCell } from '@/components/cells.tsx';
 import { Drawer, EmptyState, KpiTile, MenuItem, MenuSep, Modal, PageHeader, Panel, StatusChip, useRelative, useToast, type Shape } from '@/components/kit.tsx';
 import { DateText, formatMoney, Money, Tabs } from '@/components/ui.tsx';
 import { Board } from '@/components/views/Board.tsx';
@@ -86,18 +87,18 @@ function Finance() {
 
   const rows = applyView(data.invoices, fields, view.state);
   const columns: Column<Invoice>[] = [
-    { key: 'number', label: t('finance.invoice'), width: 160, cell: (row) => <span className="row tight nowrap"><FileText size={14} style={{ color: 'var(--ink-faint)' }} />{row.number}</span> },
-    { key: 'stage', label: t('fin.stage'), width: 130, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
-    { key: 'site', label: t('fin.site'), width: 210, cell: (row) => row.projectName },
-    { key: 'client', label: t('fin.client'), width: 170, cell: (row) => row.clientName ?? '—' },
-    { key: 'balance', label: t('fin.balance'), width: 165, align: 'right', cell: (row) => (row.balanceMinor ? <b style={{ fontWeight: 600 }}><Money minor={row.balanceMinor} currency={row.currencyCode} /></b> : <span className="faint">—</span>) },
-    { key: 'due', label: t('fin.due'), width: 170, cell: (row) => (
-      <span style={{ color: stageOf(row) === 'overdue' ? 'var(--bad)' : undefined }}>
-        <DateText value={row.dueOn} />{stageOf(row) === 'overdue' ? ` · ${t('ui.lateDays', { n: row.overdueDays })}` : ''}
+    { key: 'number', label: t('finance.invoice'), width: 250, cell: (row) => (
+      <span className="cell-who">
+        <span className="cell-thumb">{row.coverId ? <img src={`/api/files/photo/${row.coverId}`} alt="" loading="lazy" /> : <FileText size={15} />}</span>
+        <span className="cell-two"><span className="cell-main num">{row.number}</span><span className="cell-sub trunc">{row.projectCode} · {row.projectName}</span></span>
       </span>) },
-    { key: 'net', label: t('fin.net'), width: 150, align: 'right', cell: (row) => <Money minor={row.netMinor} currency={row.currencyCode} /> },
-    { key: 'issued', label: t('fin.issued'), width: 120, cell: (row) => <DateText value={row.issuedOn} /> },
+    { key: 'client', label: t('fin.client'), width: 230, cell: (row) => <ClientCell name={row.clientName} kind={row.clientKind} country={row.clientCountry} home={data.settings.countryCode} /> },
+    { key: 'net', label: t('fin.net'), width: 170, align: 'right', cell: (row) => <MoneyCell minor={row.netMinor} currency={row.currencyCode} strong /> },
+    { key: 'balance', label: t('fin.paidCol'), width: 200, cell: (row) => (row.status === 'issued' || row.status === 'paid' ? <PaidCell net={row.netMinor} balance={row.balanceMinor} currency={row.currencyCode} /> : <span className="faint">—</span>) },
+    { key: 'due', label: t('fin.due'), width: 180, cell: (row) => (row.status === 'draft' ? <span className="faint">—</span> : <DueCell due={row.dueOn} overdueDays={stageOf(row) === 'overdue' ? row.overdueDays : 0} settled={row.balanceMinor === 0} />) },
+    { key: 'stage', label: t('fin.stage'), width: 130, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
     { key: 'reminders', label: t('fin.reminders'), width: 140, cell: (row) => (row.lastReminderAt ? `${row.reminders} · ${ago(row.lastReminderAt)}` : '—') },
+    { key: 'issued', label: t('fin.issued'), width: 120, cell: (row) => <DateText value={row.issuedOn} /> },
   ];
 
   const issued = data.invoices.filter((invoice) => invoice.status === 'issued');
@@ -107,7 +108,7 @@ function Finance() {
   const overdueMinor = overdue.reduce((sum, invoice) => sum + invoice.balanceMinor, 0);
   const aging = (['notDue', 'd30', 'd60', 'd90', 'd90plus'] as const).map((bucket) => ({ ...data.aging[bucket], bucket }));
   const agingTotal = aging.reduce((sum, item) => sum + item.amount, 0);
-  const agingColors = ['#2f5f8a', '#c9932e', '#b9461e', '#9b3818', '#8e2a22'];
+  const agingColors = ['var(--age-0)', 'var(--age-1)', 'var(--age-2)', 'var(--age-3)', 'var(--age-4)'];
   const current = data.invoices.find((invoice) => invoice.id === openId) ?? null;
 
   const exportCsv = (ids: string[]) => {

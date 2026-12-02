@@ -18,6 +18,8 @@ export interface Client {
   phone: string | null;
   address: string | null;
   notes: string | null;
+  /** ISO 3166 alpha-2, or null. */
+  country: string | null;
   projects: number;
 }
 
@@ -28,12 +30,13 @@ const clientInput = z.object({
   phone: z.string().trim().max(40).nullable().optional(),
   address: z.string().trim().max(300).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
+  country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable().optional().or(z.literal('').transform(() => null)),
 });
 
 export async function listClients(db: Db, actor: Actor, q?: string): Promise<Client[]> {
   return asActor(db, actor, async (tx) => {
     const { rows } = await tx.query<Client>(
-      `select c.id, c.name, c.kind, c.email, c.phone, c.address, c.notes,
+      `select c.id, c.name, c.kind, c.email, c.phone, c.address, c.notes, c.country,
               (select count(*)::int from project p where p.client_id = c.id and p.archived_at is null) as projects
          from client c
         where c.org_id = $1 and c.archived_at is null
@@ -62,13 +65,13 @@ export async function createClient(db: Db, actor: Actor, input: unknown): Promis
   return asActor(db, actor, async (tx) => {
     await ensureClientNameFree(tx, actor.orgId, data.name, null);
     const { rows } = await tx.query<{ id: string }>(
-      `insert into client (org_id, name, kind, email, phone, address, notes) values ($1, $2, $3, $4, $5, $6, $7)
+      `insert into client (org_id, name, kind, email, phone, address, notes, country) values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning id`,
-      [actor.orgId, data.name, data.kind, data.email ?? null, data.phone ?? null, data.address ?? null, data.notes ?? null],
+      [actor.orgId, data.name, data.kind, data.email ?? null, data.phone ?? null, data.address ?? null, data.notes ?? null, data.country ?? null],
     );
     const id = rows[0]!.id;
     await journal(tx, actor, 'client.create', id, null, data);
-    return { id, projects: 0, email: null, phone: null, address: null, notes: null, ...data } as Client;
+    return { id, projects: 0, email: null, phone: null, address: null, notes: null, country: null, ...data } as Client;
   });
 }
 

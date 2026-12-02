@@ -22,6 +22,24 @@ const act = <T>(work: (actor: core.Actor) => Promise<T>, permission?: core.Permi
 
 // ---------------------------------------------------------------- dashboard
 
+/** Spec 089: the counters of the office menu, read when the menu opens and when the page changes
+ *  (never on a timer, so the database can sleep). Only what the person's role acts on. */
+export const getNavCounts = createServerFn({ method: 'GET' }).handler(() =>
+  act(async (actor) => {
+    const { db } = runtime();
+    const [alerts, operations] = await Promise.all([core.listAlerts(db, actor), core.operationsSummary(db, actor)]);
+    const count = (kinds: string[]) => alerts.filter((alert) => kinds.includes(alert.kind)).length;
+    const money = core.can(actor.role, 'finance.read');
+    return {
+      field: operations.reportsToReview,
+      planning: count(['milestone_late']),
+      finance: money ? count(['invoice_overdue']) : 0,
+      documents: count(['document_expired', 'document_expiring', 'document_to_fix']),
+      tasks: count(['task_late']),
+    };
+  }),
+);
+
 export const getDashboard = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db } = runtime();
@@ -50,7 +68,7 @@ export const getDashboard = createServerFn({ method: 'GET' }).handler(() =>
       .map(async (site) => ({ projectId: site.id, code: site.code, location: site.location, days: await forecast(site.latitude!, site.longitude!) })));
     return {
       role: actor.role, name: me?.name ?? '', settings, finance, operations, alerts, projects, activity, subscription,
-      insights: canFinance ? insights : { ...insights, cash: [], risk: [] }, aging, payments, weather, rainLimit: RAIN_LIMIT, crew, claims, cash: cash ? { d30: cash.at.d30, lowest: cash.lowest, currency: cash.currency, estimated: cash.start.estimated } : null,
+      insights: canFinance ? insights : { ...insights, cash: [], risk: [] }, aging, payments, weather, rainLimit: RAIN_LIMIT, crew, claims, cash: cash ? { d30: cash.at.d30, lowest: cash.lowest, currency: cash.currency, estimated: cash.start.estimated, weeks: cash.weeks.map((week) => week.balanceMinor) } : null,
     };
   }),
 );
@@ -62,15 +80,16 @@ export const getProjects = createServerFn({ method: 'GET' })
   .handler(({ data }) =>
     act(async (actor) => {
       const { db } = runtime();
-      const [projects, configuration, clients, members, settings, covers] = await Promise.all([
+      const [projects, configuration, clients, members, settings, covers, alerts] = await Promise.all([
         core.listProjects(db, actor, data),
         core.getConfiguration(db, actor),
         core.listClients(db, actor),
         core.listMembers(db, actor),
         core.getSettings(db, actor),
         core.projectCovers(db, actor),
+        core.listAlerts(db, actor),
       ]);
-      return { role: actor.role, projects, configuration, clients, members, currency: settings.currencyCode, covers };
+      return { role: actor.role, projects, configuration, clients, members, currency: settings.currencyCode, covers, alerts };
     }),
   );
 
@@ -97,14 +116,15 @@ export const getProjectPage = createServerFn({ method: 'GET' })
           core.listClients(db, actor),
           core.listMembers(db, actor),
         ]);
-      const [settings, tasks, notes, subcontracts, labour, changeOrders, contract] = await Promise.all([
+      const [settings, tasks, notes, subcontracts, labour, changeOrders, contract, allAlerts] = await Promise.all([
         core.getSettings(db, actor), core.listTasks(db, actor, { projectId: data.id }), core.listNotes(db, actor, data.id),
         core.listSubcontracts(db, actor, { projectId: data.id }), core.labourByProject(db, actor),
-        core.listChangeOrders(db, actor, data.id), core.contractValue(db, actor, data.id),
+        core.listChangeOrders(db, actor, data.id), core.contractValue(db, actor, data.id), core.listAlerts(db, actor),
       ]);
+      const alerts = allAlerts.filter((alert) => alert.projectId === data.id);
       return {
         role: actor.role, userId: actor.userId, project, reports, incidents, invoices, payments, documents, milestones,
-        expenses, messages, links, configuration, clients, members, companyName: settings.name, tasks, notes, subcontracts, labour: labour.find((row) => row.projectId === data.id) ?? null, canRates: core.can(actor.role, 'crew.rates'), changeOrders, contract,
+        expenses, messages, links, configuration, clients, members, companyName: settings.name, tasks, notes, subcontracts, labour: labour.find((row) => row.projectId === data.id) ?? null, canRates: core.can(actor.role, 'crew.rates'), changeOrders, contract, alerts,
       };
     }),
   );
@@ -149,7 +169,7 @@ export const getClients = createServerFn({ method: 'GET' }).handler(() =>
       core.getSettings(db, actor),
     ]);
     return {
-      role: actor.role, clients, currency: settings.currencyCode, risk: insights?.risk ?? [],
+      role: actor.role, clients, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name, clientId: project.clientId, status: project.status, progressPct: project.progressPct })),
       invoices: invoices.filter((invoice) => invoice.status === 'issued' && invoice.balanceMinor > 0)
         .map((invoice) => ({ id: invoice.id, number: invoice.number, projectId: invoice.projectId, balanceMinor: invoice.balanceMinor, overdueDays: invoice.overdueDays })),

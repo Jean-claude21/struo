@@ -1,6 +1,6 @@
 // Small SVG charts (spec 020): no chart library, theme tokens only, one main series in brand orange
 // and a gray comparison. Every chart has a text alternative (aria-label) for screen readers.
-import type { ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 const W = 600;
 
@@ -24,10 +24,14 @@ export function Legend({ items }: { items: { label: ReactNode; color: string; da
   );
 }
 
-/** Area (main) + dashed line (comparison) over labelled points. */
-export function AreaChart({ labels, main, compare, height = 220, locale, label }: {
+/** Area (main) + dashed line (comparison) over labelled points. Spec 089: the reader points (mouse,
+ *  finger or arrow keys) and reads the exact values; the gap between the two lines can be shaded;
+ *  the last point can be marked as in progress; the line draws itself once. */
+export function AreaChart({ labels, main, compare, height = 220, locale, label, format, names, gap, partial }: {
   labels: string[]; main: number[]; compare?: number[]; height?: number; locale: string; label: string;
+  format?: (value: number) => string; names?: { main: string; compare?: string; gap?: string }; gap?: boolean; partial?: boolean;
 }) {
+  const [at, setAt] = useState<number | null>(null);
   const pad = { l: 56, r: 12, t: 12, b: 26 };
   const max = niceMax(Math.max(1, ...main, ...(compare ?? [])));
   const iw = W - pad.l - pad.r; const ih = height - pad.t - pad.b;
@@ -35,59 +39,111 @@ export function AreaChart({ labels, main, compare, height = 220, locale, label }
   const y = (value: number) => pad.t + ih - (value / max) * ih;
   const path = (values: number[]) => values.map((value, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ');
   const ticks = [0, .25, .5, .75, 1].map((ratio) => ratio * max);
+  const show = format ?? ((value: number) => compact(value, locale));
+  const last = main.length - 1;
+  const gapPath = gap && compare?.length === main.length
+    ? `${path(compare)} ${main.map((_, i) => `L${x(last - i).toFixed(1)} ${y(main[last - i]!).toFixed(1)}`).join(' ')} Z` : null;
+  const step = labels.length > 1 ? iw / (labels.length - 1) : iw;
+  const key = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (event.key === 'ArrowRight') { event.preventDefault(); setAt((current) => Math.min(last, (current ?? -1) + 1)); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); setAt((current) => Math.max(0, (current ?? last + 1) - 1)); }
+    if (event.key === 'Escape') setAt(null);
+  };
+  const tipX = at === null ? 0 : Math.min(Math.max(x(at), pad.l + 80), W - pad.r - 80);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
-      {ticks.map((tick) => (
-        <g key={tick}>
-          <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(tick)} y2={y(tick)} />
-          <text x={pad.l - 8} y={y(tick) + 4} textAnchor="end">{compact(tick, locale)}</text>
-        </g>
-      ))}
-      {labels.map((text, index) => <text key={text + index} x={x(index)} y={height - 6} textAnchor="middle">{text}</text>)}
-      {main.length ? (
-        <>
-          <path d={`${path(main)} L${x(main.length - 1)} ${pad.t + ih} L${x(0)} ${pad.t + ih} Z`} fill="var(--brand)" opacity=".12" />
-          <path d={path(main)} fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinejoin="round" />
-          {main.map((value, index) => <circle key={index} cx={x(index)} cy={y(value)} r="3.5" fill="var(--surface)" stroke="var(--brand)" strokeWidth="2" />)}
-        </>
+    <div className="chart-wrap">
+      <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} tabIndex={0} onKeyDown={key} onMouseLeave={() => setAt(null)} onBlur={() => setAt(null)}>
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(tick)} y2={y(tick)} />
+            <text x={pad.l - 8} y={y(tick) + 4} textAnchor="end">{compact(tick, locale)}</text>
+          </g>
+        ))}
+        {labels.map((text, index) => <text key={text + index} x={x(index)} y={height - 6} textAnchor="middle" className={at === index ? 'on' : undefined}>{text}</text>)}
+        {gapPath ? <path d={gapPath} fill="var(--bad)" opacity=".08" className="chart-fade" /> : null}
+        {main.length ? (
+          <>
+            {gapPath ? null : <path d={`${path(main)} L${x(last)} ${pad.t + ih} L${x(0)} ${pad.t + ih} Z`} fill="var(--data-1)" opacity=".12" className="chart-fade" />}
+            <path d={path(main)} fill="none" stroke="var(--data-1)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" className="chart-draw" pathLength={1} />
+            {partial && last > 0 ? <path d={`M${x(last - 1)} ${y(main[last - 1]!)} L${x(last)} ${y(main[last]!)}`} fill="none" stroke="var(--surface)" strokeWidth="3" strokeDasharray="3 5" /> : null}
+          </>
+        ) : null}
+        {compare?.length ? <path d={path(compare)} fill="none" stroke="var(--ink-faint)" strokeWidth="2" strokeDasharray="5 4" className="chart-fade" /> : null}
+        {at !== null ? (
+          <g>
+            <line x1={x(at)} x2={x(at)} y1={pad.t} y2={pad.t + ih} stroke="var(--ink)" opacity=".3" />
+            <circle cx={x(at)} cy={y(main[at] ?? 0)} r="5.5" fill="var(--surface)" stroke="var(--data-1)" strokeWidth="2.5" />
+            {compare?.[at] !== undefined ? <circle cx={x(at)} cy={y(compare[at]!)} r="4" fill="var(--surface)" stroke="var(--ink-faint)" strokeWidth="2" /> : null}
+          </g>
+        ) : null}
+        {labels.map((_, index) => (
+          <rect key={`hit${index}`} x={x(index) - step / 2} y={0} width={step} height={height} fill="transparent"
+            onMouseEnter={() => setAt(index)} onTouchStart={() => setAt(index)} />
+        ))}
+      </svg>
+      {at !== null ? (
+        <div className="chart-tip" style={{ left: `${(tipX / W) * 100}%` }} role="status">
+          <b>{labels[at]}</b>
+          <span><i style={{ background: 'var(--data-1)' }} />{names?.main ?? ''} <b className="num">{show(main[at] ?? 0)}</b></span>
+          {compare?.[at] !== undefined ? <span><i className="dash" />{names?.compare ?? ''} <b className="num">{show(compare[at]!)}</b></span> : null}
+          {gap && compare?.[at] !== undefined && names?.gap ? <span><i style={{ background: 'var(--bad)' }} />{names.gap} <b className="num">{show(Math.max(0, compare[at]! - (main[at] ?? 0)))}</b></span> : null}
+        </div>
       ) : null}
-      {compare?.length ? <path d={path(compare)} fill="none" stroke="var(--ink-faint)" strokeWidth="2" strokeDasharray="5 4" /> : null}
-    </svg>
+    </div>
   );
 }
 
-/** Vertical bars, one or two series per category. */
-export function BarChart({ categories, series, height = 220, locale, label, highlight }: {
-  categories: string[]; series: { values: number[]; color: string }[]; height?: number; locale: string; label: string; highlight?: number;
+/** Vertical bars, one or several series per category; pointing a category shows its values. */
+export function BarChart({ categories, series, height = 220, locale, label, highlight, format }: {
+  categories: string[]; series: { values: number[]; color: string; name?: string }[]; height?: number; locale: string; label: string; highlight?: number;
+  format?: (value: number) => string;
 }) {
+  const [at, setAt] = useState<number | null>(null);
   const pad = { l: 48, r: 8, t: 14, b: 28 };
   const max = niceMax(Math.max(1, ...series.flatMap((serie) => serie.values)));
   const iw = W - pad.l - pad.r; const ih = height - pad.t - pad.b;
   const band = iw / Math.max(1, categories.length);
   const barW = Math.min(36, (band * .7) / series.length);
   const y = (value: number) => pad.t + ih - (Math.max(0, value) / max) * ih;
+  const show = format ?? ((value: number) => compact(value, locale));
+  const focus = at ?? highlight;
+  const key = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (event.key === 'ArrowRight') { event.preventDefault(); setAt((current) => Math.min(categories.length - 1, (current ?? -1) + 1)); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); setAt((current) => Math.max(0, (current ?? categories.length) - 1)); }
+    if (event.key === 'Escape') setAt(null);
+  };
+  const tipX = at === null ? 0 : Math.min(Math.max(pad.l + band * at + band / 2, pad.l + 80), W - pad.r - 80);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
-      {[0, .5, 1].map((ratio) => (
-        <g key={ratio}>
-          <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(ratio * max)} y2={y(ratio * max)} />
-          <text x={pad.l - 8} y={y(ratio * max) + 4} textAnchor="end">{compact(ratio * max, locale)}</text>
-        </g>
-      ))}
-      {categories.map((category, index) => {
-        const center = pad.l + band * index + band / 2;
-        const start = center - (barW * series.length) / 2;
-        return (
-          <g key={category} opacity={highlight === undefined || highlight === index ? 1 : .55}>
-            {series.map((serie, serieIndex) => (
-              <rect key={serieIndex} x={start + serieIndex * barW + 1} y={y(serie.values[index] ?? 0)} width={barW - 2}
-                height={Math.max(1, pad.t + ih - y(serie.values[index] ?? 0))} rx="3" fill={serie.color} />
-            ))}
-            <text x={center} y={height - 8} textAnchor="middle">{category}</text>
+    <div className="chart-wrap">
+      <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} tabIndex={0} onKeyDown={key} onMouseLeave={() => setAt(null)} onBlur={() => setAt(null)}>
+        {[0, .5, 1].map((ratio) => (
+          <g key={ratio}>
+            <line className="grid-line" x1={pad.l} x2={W - pad.r} y1={y(ratio * max)} y2={y(ratio * max)} />
+            <text x={pad.l - 8} y={y(ratio * max) + 4} textAnchor="end">{compact(ratio * max, locale)}</text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {categories.map((category, index) => {
+          const center = pad.l + band * index + band / 2;
+          const start = center - (barW * series.length) / 2;
+          return (
+            <g key={category} opacity={focus === undefined || focus === null || focus === index ? 1 : .5} onMouseEnter={() => setAt(index)} onTouchStart={() => setAt(index)}>
+              <rect x={pad.l + band * index} y={pad.t} width={band} height={ih} fill={at === index ? 'var(--sunken)' : 'transparent'} />
+              {series.map((serie, serieIndex) => (
+                <rect key={serieIndex} className="chart-bar" style={{ animationDelay: `${index * 30}ms` }} x={start + serieIndex * barW + 1} y={y(serie.values[index] ?? 0)} width={barW - 2}
+                  height={Math.max(1, pad.t + ih - y(serie.values[index] ?? 0))} rx="3" fill={serie.color} />
+              ))}
+              <text x={center} y={height - 8} textAnchor="middle" className={at === index ? 'on' : undefined}>{category}</text>
+            </g>
+          );
+        })}
+      </svg>
+      {at !== null ? (
+        <div className="chart-tip" style={{ left: `${(tipX / W) * 100}%` }} role="status">
+          <b>{categories[at]}</b>
+          {series.map((serie, index) => <span key={index}><i style={{ background: serie.color }} />{serie.name ?? ''} <b className="num">{show(serie.values[at] ?? 0)}</b></span>)}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

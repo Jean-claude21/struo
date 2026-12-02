@@ -157,6 +157,10 @@ export interface InvoiceRow {
   projectId: string;
   projectName: string;
   clientName: string | null;
+  clientKind: string | null;
+  clientCountry: string | null;
+  projectCode: string;
+  coverId: string | null;
   number: string;
   kind: string;
   label: string | null;
@@ -182,6 +186,8 @@ export async function listInvoices(db: Db, actor: Actor, filters: { projectId?: 
   return asActor(db, actor, async (tx) => {
     const { rows } = await tx.query<InvoiceRow>(
       `select i.id, i.project_id as "projectId", p.name as "projectName", c.name as "clientName", i.number, i.kind, i.label,
+              c.kind as "clientKind", c.country as "clientCountry", p.code as "projectCode",
+              (select ph.id from report_photo ph join site_report r on r.id = ph.report_id where r.project_id = p.id order by ph.taken_at desc limit 1) as "coverId",
               i.issued_on as "issuedOn", i.due_on as "dueOn", i.currency_code as "currencyCode",
               i.amount_minor as "amountMinor", i.vat_minor as "vatMinor", i.total_minor as "totalMinor",
               i.retention_minor as "retentionMinor", i.deduction_minor as "deductionMinor", i.net_minor as "netMinor",
