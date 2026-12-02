@@ -72,7 +72,7 @@ function Documents() {
       <PageHeader title={t('documents.title')} text={t('docs.subtitle')}>
         {canWrite && data.projects.length ? <DocumentDialog projects={data.projects} docTypes={data.docTypes} /> : null}
       </PageHeader>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${required ? Math.round((valid / required) * 100) : 0} %`} sub={`${valid} / ${required}`} tone="brand" />
         <KpiTile icon={CalendarClock} label={t('docs.expiringSoon')} value={soon.length} subTone={soon.length ? 'warn' : undefined} sub={t('docs.reminders')} />
         <KpiTile icon={TriangleAlert} label={t('docs.expired')} value={expired.length} tone={expired.length ? 'bad' : undefined} />

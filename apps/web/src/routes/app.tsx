@@ -276,7 +276,7 @@ function OfficeLayout() {
           <AnnouncementBar />
           <OfficeLicenceBar role={viewer.company.role} />
           <PushPrompt />
-          <Outlet />
+          <div key={path} className="page-enter"><Outlet /></div>
         </main>
         <FeedbackButton />
       </div>

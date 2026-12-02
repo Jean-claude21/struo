@@ -191,7 +191,7 @@ function Planning() {
             milestones={allMs.map((milestone) => ({ id: milestone.id, label: `${milestone.site.code} · ${milestone.name}` }))} />
         ) : null}
       </PageHeader>
-      <div className="grid">
+      <div className="grid kpis">
         <KpiTile icon={Diamond} label={t('views.milestones')} value={`${reached} / ${allMs.length}`} sub={`${allMs.length ? Math.round((reached / allMs.length) * 100) : 0} %`} />
         <KpiTile icon={TriangleAlert} label={t('planning.late')} value={late.length} tone={late.length ? 'bad' : undefined}
           sub={late.length ? `${t('plan.gap')} max +${Math.max(...late.map((milestone) => milestone.delayDays))} j` : t('plan.onTime')} subTone={late.length ? 'bad' : 'ok'} />

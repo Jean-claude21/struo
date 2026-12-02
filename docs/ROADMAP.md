@@ -69,6 +69,7 @@ real external account · ⏳ next.
 | 082 | `082-mail-e2e` | Real e-mails read in a testmail.app inbox: invitation, address check, forgotten password, password changed | 🟡 for review | `e2e/mail.spec.ts` |
 | 084 | `084-office-pwa` | The office installs like an app (localized install file, install entry in the account menu, offline page) | 🟡 for review | `e2e/public.spec.ts` |
 | 085 | `085-demo-tracking` | Clicks on the public pages counted again (Umami auto-tracking off had disabled `data-umami-event`) | 🟡 for review | `e2e/public.spec.ts` |
+| 088 | `088-premium-motion` | Premium landing (real screens cropped and readable, hero signals, scroll story, rolling estimate, no generated photo) and a calmer workspace (one orange per screen, Today summary, KPI tiles, real empty states, page motion) | 🟡 for review | `e2e/public.spec.ts` · `specs/088-premium-motion/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.
