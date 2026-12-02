@@ -10,14 +10,15 @@ import {
 import { DocumentRows, InvoiceTable, MilestoneRows } from '@/components/tables.tsx';
 import { ClientTab } from '@/components/ClientInvite.tsx';
 import { Donut, HBars } from '@/components/charts.tsx';
-import { KpiTile, Panel, Progress as Bar, StatusChip } from '@/components/kit.tsx';
+import { Drawer, KpiTile, Panel, Progress as Bar, StatusChip } from '@/components/kit.tsx';
+import { MoneyCell } from '@/components/cells.tsx';
 import { EndHint } from '@/components/SiteBits.tsx';
 import { alertParams, alertTarget } from '@/components/AlertList.tsx';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { NotesThread, TaskBoard } from '@/components/Work.tsx';
 import { usePhotoViewer } from '@/components/PhotoViewer.tsx';
 import { DayJournal } from '@/routes/print.journal.tsx';
-import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, Pencil, Plus } from 'lucide-react';
 import { ClientReportTab } from '@/components/ClientReportEditor.tsx';
 import { MaterialRequests } from '@/components/MaterialRequests.tsx';
 
@@ -187,6 +188,8 @@ function Blockers({ data }: { data: Data }) {
 function Overview({ data }: { data: Data }) {
   const { t, locale } = useI18n();
   const { project } = data;
+  const [editingPhase, setEditingPhase] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const canWrite = can(data.role, 'projects.write');
   const { run, error, busy, setError } = useAction();
   const money = (minor: number) => formatMoney(locale, minor, project.currencyCode);
@@ -303,95 +306,67 @@ function Overview({ data }: { data: Data }) {
           ) : <p className="muted small" style={{ margin: 0 }}>{t('site.noPhotos')}</p>}
         </Panel>
       </div>
-      <section className="card">
-        <h2>{t('projects.phases')}</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t('projects.phaseName')}</th>
-                <th>{t('projects.phaseBudget')}</th>
-                <th>{t('projects.progress')}</th>
-                {canWrite ? <th /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {project.phases.map((phase) => (
-                <tr key={phase.id}>
-                  <td>{phase.name}</td>
-                  <td>
-                    {canWrite ? (
-                      <input
-                        defaultValue={phase.budgetMinor ? String(phase.budgetMinor / 10 ** (new Intl.NumberFormat('en', { style: 'currency', currency: project.currencyCode }).resolvedOptions().maximumFractionDigits ?? 0)) : ''}
-                        inputMode="decimal"
-                        style={{ maxWidth: 160 }}
-                        onBlur={(event) => {
-                          const value = event.target.value ? parseMoney(event.target.value, project.currencyCode) : 0;
-                          if (value === null) return setError(t('errors.invalid_amount'));
-                          if (value !== phase.budgetMinor) void run(() => updatePhase({ data: { id: phase.id, patch: { budgetMinor: value } } }));
-                        }}
-                      />
-                    ) : (
-                      <Money minor={phase.budgetMinor} currency={project.currencyCode} />
-                    )}
-                  </td>
-                  <td style={{ minWidth: 220 }}>
-                    {canWrite ? (
-                      <div className="row" style={{ flexWrap: 'nowrap' }}>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={5}
-                          defaultValue={phase.progressPct}
-                          onChange={(event) => {
-                            const label = event.currentTarget.nextElementSibling;
-                            if (label) label.textContent = `${event.currentTarget.value} %`;
-                          }}
-                          onMouseUp={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))}
-                          onTouchEnd={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))}
-                          onKeyUp={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))}
-                          aria-label={phase.name}
-                        />
-                        <span className="small nowrap">{phase.progressPct} %</span>
-                      </div>
-                    ) : (
-                      <Progress value={phase.progressPct} />
-                    )}
-                  </td>
-                  {canWrite ? (
-                    <td className="right">
-                      <button type="button" className="btn ghost small" onClick={() => run(() => removePhase({ data: { id: phase.id } }))}>
-                        {t('app.remove')}
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Panel title={t('projects.phases')} sub={t('site.phasesSub', { done: project.phases.filter((phase) => phase.progressPct >= 100).length, n: project.phases.length })} flush
+        actions={canWrite ? <button type="button" className="btn secondary small" onClick={() => setEditOpen(true)}><Pencil size={14} />{t('site.editSite')}</button> : undefined}>
+        {project.phases.map((phase, index) => {
+          const editing = editingPhase === phase.id;
+          const state = phase.progressPct >= 100 ? 'done' : phase.progressPct > 0 ? 'running' : 'next';
+          return (
+            <div key={phase.id} className={`phase-row ${editing ? 'editing' : ''}`}>
+              <span className="phase-n">{String(index + 1).padStart(2, '0')}</span>
+              <span className="phase-main">
+                <b>{phase.name}</b>
+                <span className="cell-bar"><i className={state === 'done' ? 'done' : ''} style={{ width: `${phase.progressPct}%` }} /></span>
+              </span>
+              <span className="phase-state">
+                <span className={`badge ${state === 'done' ? 'ok' : state === 'running' ? 'info' : ''}`}>{t(`site.phaseState.${state}` as MessageKey)}</span>
+                <span className="cell-sub num">{phase.progressPct} %</span>
+              </span>
+              <span className="phase-budget">{phase.budgetMinor ? <MoneyCell minor={phase.budgetMinor} currency={project.currencyCode} strong /> : <span className="faint">—</span>}</span>
+              {canWrite ? (
+                <button type="button" className="icon-btn" aria-label={t('site.editPhase', { name: phase.name })} aria-expanded={editing} onClick={() => setEditingPhase(editing ? null : phase.id)}><Pencil size={15} /></button>
+              ) : <span />}
+              {editing ? (
+                <div className="phase-edit">
+                  <label className="field">{t('projects.phaseBudget')}
+                    <input defaultValue={phase.budgetMinor ? String(phase.budgetMinor / 10 ** (new Intl.NumberFormat('en', { style: 'currency', currency: project.currencyCode }).resolvedOptions().maximumFractionDigits ?? 0)) : ''} inputMode="decimal"
+                      onBlur={(event) => {
+                        const value = event.target.value ? parseMoney(event.target.value, project.currencyCode) : 0;
+                        if (value === null) return setError(t('errors.invalid_amount'));
+                        if (value !== phase.budgetMinor) void run(() => updatePhase({ data: { id: phase.id, patch: { budgetMinor: value } } }));
+                      }} />
+                  </label>
+                  <label className="field">{t('projects.progress')}
+                    <span className="row nowrap">
+                      <input type="range" min={0} max={100} step={5} defaultValue={phase.progressPct} aria-label={phase.name}
+                        onChange={(event) => { const label = event.currentTarget.nextElementSibling; if (label) label.textContent = `${event.currentTarget.value} %`; }}
+                        onMouseUp={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))}
+                        onTouchEnd={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))}
+                        onKeyUp={(event) => void run(() => updatePhase({ data: { id: phase.id, patch: { progressPct: Number(event.currentTarget.value) } } }))} />
+                      <span className="small nowrap">{phase.progressPct} %</span>
+                    </span>
+                  </label>
+                  <button type="button" className="btn ghost small danger-text" onClick={() => run(() => removePhase({ data: { id: phase.id } }))}>{t('app.remove')}</button>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
         {canWrite ? (
-          <form
-            className="row"
-            style={{ marginTop: '.75rem' }}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const v = formData(form);
-              const done = await run(() => addPhase({ data: { projectId: project.id, name: v.name ?? '' } }));
-              if (done !== undefined) form.reset();
-            }}
-          >
+          <form className="row phase-add" onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const v = formData(form);
+            const done = await run(() => addPhase({ data: { projectId: project.id, name: v.name ?? '' } }));
+            if (done !== undefined) form.reset();
+          }}>
             <input name="name" placeholder={t('projects.phaseName')} required style={{ maxWidth: 260 }} />
-            <button className="btn secondary small" disabled={busy}>
-              {t('projects.addPhase')}
-            </button>
+            <button className="btn secondary small" disabled={busy}><Plus size={14} />{t('projects.addPhase')}</button>
           </form>
         ) : null}
-        <ErrorText error={error} />
-      </section>
-      {canWrite ? <ProjectEdit data={data} /> : null}
+        <div style={{ padding: '0 1rem' }}><ErrorText error={error} /></div>
+      </Panel>
+      {canWrite ? <Drawer open={editOpen} onClose={() => setEditOpen(false)} title={t('site.editSite')} wide><ProjectEdit data={data} /></Drawer> : null}
     </div>
   );
 }

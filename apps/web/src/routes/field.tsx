@@ -146,7 +146,7 @@ function FieldApp() {
         {!snapshot ? <p className="notice">{t('fieldApp.neverSynced')}</p> : null}
         {snapshot ? <LicenceBar access={snapshot.access} canRenew={snapshot.user.role === 'owner' || snapshot.user.role === 'admin'} /> : null}
         {tab === 'home' && snapshot ? (
-          <HomeTab snapshot={snapshot} site={site} onFlow={(next, template) => { if (template) setChecklistTemplate(template); setFlow(next); }} onSite={chooseSite} />
+          <HomeTab snapshot={snapshot} site={site} onFlow={(next, template) => { if (template) setChecklistTemplate(template); setFlow(next); }} onSite={chooseSite} onOffice={() => setTab('office')} />
         ) : null}
         {tab === 'sites' ? (
           <div className="stack">
@@ -198,14 +198,6 @@ function FieldApp() {
           </div>
         ) : null}
       </div>
-      {tab === 'home' && snapshot?.user.canReport && site ? (
-        <div className="field-footer" style={{ bottom: 62 }}>
-          <div className="pair">
-            <button type="button" className="btn secondary" onClick={() => setFlow('incident')}><TriangleAlert size={18} />{t('field2.problem')}</button>
-            <button type="button" className="btn" onClick={() => setFlow('report')}><Camera size={18} />{t('field2.newReport')}</button>
-          </div>
-        </div>
-      ) : null}
       <nav className="field-tabs" aria-label="Struo">
         {([['home', Home, 'field2.tabHome'], ['sites', HardHat, 'field2.tabSites'], ['plans', MapIcon, 'field2.tabPlans'], ['office', MessageCircle, 'fieldOffice.tab'], ['me', UserRound, 'field2.tabMe']] as const).map(([value, Icon, label]) => (
           <button key={value} type="button" className={tab === value ? 'on' : ''} onClick={() => setTab(value)} aria-current={tab === value ? 'page' : undefined}>
@@ -227,8 +219,8 @@ function weatherLine(t: (key: MessageKey, params?: Record<string, string | numbe
   return { wet, text: wet ? t('field2.weatherRain', { max: day.max, rain: day.rain }) : t('field2.weatherOk', { max: day.max }) };
 }
 
-function HomeTab({ snapshot, site, onFlow, onSite }: {
-  snapshot: FieldSnapshot; site: FieldProject | null; onFlow: (flow: Flow, template?: string) => void; onSite: (id: string) => void;
+function HomeTab({ snapshot, site, onFlow, onSite, onOffice }: {
+  snapshot: FieldSnapshot; site: FieldProject | null; onFlow: (flow: Flow, template?: string) => void; onSite: (id: string) => void; onOffice: () => void;
 }) {
   const { t } = useI18n();
   if (!site) return <p className="muted">{t('app.empty')}</p>;
@@ -244,38 +236,43 @@ function HomeTab({ snapshot, site, onFlow, onSite }: {
           {weather.wet ? <CloudRain size={15} /> : <Sun size={15} />}{weather.text}
         </span>
       ) : null}
-      <section className="card stack" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ background: 'linear-gradient(135deg, var(--brand-soft), var(--surface-2))', padding: '1rem' }}>
-          <div className="muted small">{t('field2.today')}</div>
-          <b style={{ fontSize: '1.15rem' }}>{site.code} · {site.name}</b>
-          <div className="progress" style={{ marginTop: '.5rem' }}><span style={{ width: `${site.progressPct}%` }} /></div>
-        </div>
-        <div className="stack" style={{ padding: '0 1rem 1rem', gap: '.5rem' }}>
-          <b>{t('field2.myActions')}</b>
-          {(snapshot.templates ?? []).filter((template) => appliesToday(template, site)).map((template) => (
-            <button key={template.id} type="button" className={`check-row ${done.has(template.name) ? 'on' : ''}`} onClick={() => onFlow('checklist', template.id)} disabled={done.has(template.name)}>
-              <span className="box">{done.has(template.name) ? <Check size={16} /> : null}</span>
-              <span className="grow">{done.has(template.name) ? t('field2.checklistDone', { name: template.name }) : t('field2.checklistTodo', { name: template.name })}</span>
-              {!done.has(template.name) ? <span className="faint small">0/{template.items.length}</span> : null}
-            </button>
-          ))}
-          {toFix.map((report) => (
-            <div key={report.id} className="notice small"><TriangleAlert size={16} />{t('field2.toFix', { note: report.reviewNote ?? '' })}</div>
-          ))}
-          {(snapshot.tasks ?? []).filter((task) => task.projectId === site.id).map((task) => <FieldTask key={task.id} task={task} />)}
-          {site.openIncidents ? <div className="notice bad small"><TriangleAlert size={16} />{t('field2.openIncidents', { n: site.openIncidents })}</div> : null}
-          {(snapshot.templates ?? []).filter((template) => template.mode === 'on_demand').length ? (
-            <div className="chips">
-              {(snapshot.templates ?? []).filter((template) => template.mode === 'on_demand').map((template) => (
-                <button key={template.id} type="button" className="chip" onClick={() => onFlow('checklist', template.id)}><ClipboardCheck size={15} />{template.name}</button>
-              ))}
-            </div>
-          ) : null}
-          <div className="pair" style={{ marginTop: '.25rem' }}>
-            <button type="button" className="btn secondary small" onClick={() => onFlow('delivery')}><ScanLine size={16} />{t('field2.scan')}</button>
-            <button type="button" className="btn secondary small" onClick={() => onFlow('pv')}><FileSignature size={16} />{t('field2.sign')}</button>
+      <section className="fh-today">
+        <span className="fh-tag">{t('field2.today')}</span>
+        <b>{site.code} · {site.name}</b>
+        <span className="fh-sub">{site.progressPct} %{site.openIncidents ? ` · ${t('field2.openIncidents', { n: site.openIncidents })}` : ''}</span>
+        <span className="fh-bar"><i style={{ width: `${site.progressPct}%` }} /></span>
+      </section>
+      {snapshot.user.canReport ? (
+        <>
+          <button type="button" className="fh-main" onClick={() => onFlow('report')}><Camera size={26} />{t('field2.newReport')}</button>
+          <div className="fh-tiles">
+            <button type="button" className="fh-tile" onClick={() => onFlow('incident')}><TriangleAlert size={24} />{t('field2.problem')}</button>
+            <button type="button" className="fh-tile" onClick={() => onFlow('delivery')}><ScanLine size={24} />{t('field2.scan')}</button>
+            <button type="button" className="fh-tile" onClick={() => onFlow('pv')}><FileSignature size={24} />{t('field2.sign')}</button>
+            <button type="button" className="fh-tile" onClick={onOffice}><MessageCircle size={24} />{t('fieldOffice.tab')}</button>
           </div>
-        </div>
+        </>
+      ) : null}
+      <section className="stack" style={{ gap: '.55rem' }}>
+        <b className="fh-h">{t('field2.myActions')}</b>
+        {(snapshot.templates ?? []).filter((template) => appliesToday(template, site)).map((template) => (
+          <button key={template.id} type="button" className={`check-row ${done.has(template.name) ? 'on' : ''}`} onClick={() => onFlow('checklist', template.id)} disabled={done.has(template.name)}>
+            <span className="box">{done.has(template.name) ? <Check size={16} /> : null}</span>
+            <span className="grow">{done.has(template.name) ? t('field2.checklistDone', { name: template.name }) : t('field2.checklistTodo', { name: template.name })}</span>
+            {!done.has(template.name) ? <span className="faint small">0/{template.items.length}</span> : null}
+          </button>
+        ))}
+        {toFix.map((report) => (
+          <div key={report.id} className="notice small"><TriangleAlert size={16} />{t('field2.toFix', { note: report.reviewNote ?? '' })}</div>
+        ))}
+        {(snapshot.tasks ?? []).filter((task) => task.projectId === site.id).map((task) => <FieldTask key={task.id} task={task} />)}
+        {(snapshot.templates ?? []).filter((template) => template.mode === 'on_demand').length ? (
+          <div className="chips">
+            {(snapshot.templates ?? []).filter((template) => template.mode === 'on_demand').map((template) => (
+              <button key={template.id} type="button" className="chip" onClick={() => onFlow('checklist', template.id)}><ClipboardCheck size={15} />{template.name}</button>
+            ))}
+          </div>
+        ) : null}
       </section>
       {others.length ? (
         <section className="stack" style={{ gap: '.5rem' }}>

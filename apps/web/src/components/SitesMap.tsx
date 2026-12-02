@@ -63,26 +63,48 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
     void loadLeaflet().then((L) => {
       const instance = map.current;
       if (!instance) return;
-      markers.current.forEach((marker) => marker.remove());
-      markers.current.clear();
-      for (const site of visible) {
-        const state = siteState(site);
-        const icon = L.divIcon({
-          className: '',
-          html: `<span class="site-pin ${state}${site.id === chosen ? ' on' : ''}"><i></i><b>${site.code.replace(/[<>&"]/gu, '')}</b></span>`,
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
-        });
-        const marker = L.marker([site.latitude!, site.longitude!], { icon, title: `${site.code} · ${site.name}`, keyboard: true, riseOnHover: true })
-          .on('click', () => setChosen(site.id))
-          .on('keypress', () => setChosen(site.id))
-          .addTo(instance);
-        markers.current.set(site.id, marker);
-      }
+      const rank: Record<State, number> = { bad: 0, warn: 1, ok: 2, done: 3 };
+      const safe = (text: string) => text.replace(/[<>&"]/gu, '');
+      // Spec 090: sites closer than 30 px on screen are drawn as one numbered group; a click zooms in.
+      const draw = () => {
+        markers.current.forEach((marker) => marker.remove());
+        markers.current.clear();
+        const groups: { sites: MapSite[]; x: number; y: number }[] = [];
+        for (const site of visible) {
+          const point = instance.latLngToContainerPoint([site.latitude!, site.longitude!]);
+          const near = groups.find((group) => Math.hypot(group.x - point.x, group.y - point.y) < 30);
+          if (near) near.sites.push(site); else groups.push({ sites: [site], x: point.x, y: point.y });
+        }
+        for (const group of groups) {
+          const worst = group.sites.map(siteState).sort((left, right) => rank[left] - rank[right])[0]!;
+          const first = group.sites[0]!;
+          if (group.sites.length === 1) {
+            const icon = L.divIcon({
+              className: '',
+              html: `<span class="site-pin ${worst}${first.id === chosen ? ' on' : ''}"><i></i><b>${safe(first.code)}</b></span>`,
+              iconSize: [18, 18], iconAnchor: [9, 9],
+            });
+            const marker = L.marker([first.latitude!, first.longitude!], { icon, title: `${first.code} · ${first.name}`, keyboard: true, riseOnHover: true })
+              .on('click', () => setChosen(first.id)).on('keypress', () => setChosen(first.id)).addTo(instance);
+            markers.current.set(first.id, marker);
+          } else {
+            const latitude = group.sites.reduce((sum, site) => sum + site.latitude!, 0) / group.sites.length;
+            const longitude = group.sites.reduce((sum, site) => sum + site.longitude!, 0) / group.sites.length;
+            const icon = L.divIcon({ className: '', html: `<span class="site-group ${worst}">${group.sites.length}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+            const marker = L.marker([latitude, longitude], { icon, title: group.sites.map((site) => site.code).join(', '), keyboard: true, riseOnHover: true })
+              .on('click', () => instance.fitBounds(L.latLngBounds(group.sites.map((site) => [site.latitude!, site.longitude!] as [number, number])), { padding: [60, 60], maxZoom: 17 }))
+              .addTo(instance);
+            markers.current.set(`group-${first.id}`, marker);
+          }
+        }
+      };
       if (visible.length) {
         const bounds = L.latLngBounds(visible.map((site) => [site.latitude!, site.longitude!] as [number, number]));
         instance.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
       }
+      instance.off('zoomend');
+      instance.on('zoomend', draw);
+      draw();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, filter, chosen, placed.length]);

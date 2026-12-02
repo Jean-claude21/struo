@@ -603,6 +603,10 @@ export const growFr = {
     },
   },
   clientApp: {
+    yourSite: 'Votre chantier',
+    progressDone: '{pct} % réalisés',
+    nextLabel: 'Prochaine étape',
+    stepsTitle: 'Les étapes de votre chantier',
     tabHome: "Accueil",
     tabReports: "Rapports",
     tabInvoices: "Factures",

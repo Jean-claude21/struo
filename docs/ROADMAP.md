@@ -70,7 +70,8 @@ real external account · ⏳ next.
 | 084 | `084-office-pwa` | The office installs like an app (localized install file, install entry in the account menu, offline page) | 🟡 for review | `e2e/public.spec.ts` |
 | 085 | `085-demo-tracking` | Clicks on the public pages counted again (Umami auto-tracking off had disabled `data-umami-event`) | 🟡 for review | `e2e/public.spec.ts` |
 | 088 | `088-premium-motion` | Premium landing (real screens cropped and readable, hero signals, scroll story, rolling estimate, no generated photo) and a calmer workspace (one orange per screen, Today summary, KPI tiles, real empty states, page motion) | 🟡 for review | `e2e/public.spec.ts` · `specs/088-premium-motion/spec.md` |
-| 089 | `089-*` | Struo v2 from the validated mock-ups, in 7 steps (hero that builds itself, app foundations, Today, talking tables, site sheet, approval chain and review, first start and phone) | 🟡 step 1 | `specs/089-app-v2/spec.md` |
+| 089 | `089-*` | Struo v2 from the validated mock-ups, in 7 steps (hero that builds itself, app foundations, Today, talking tables, site sheet, approval chain and review, first start and phone) | ✅ in production | `specs/089-app-v2/spec.md` |
+| 090 | `090-finitions` | Finishing v2: site overview, client space, field app, indicators with the period before, phone cards, quieter map, one title voice | 🟡 for review | `specs/090-finitions/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.

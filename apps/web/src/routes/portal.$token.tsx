@@ -127,6 +127,8 @@ function SpaceView({ data }: { data: Space }) {
   const brand = view.company.brandColor ?? undefined;
   const due = view.invoices.filter((invoice) => invoice.balance > 0);
   const askAbout = (text: string) => { setAsk(text); setTab('messages'); };
+  const { token } = Route.useParams();
+  const cover = show.photos ? view.photos[0] : undefined;
   const tabs: { value: Tab; label: string; icon: typeof Home; badge?: number; hidden?: boolean }[] = [
     { value: 'home', label: t('clientApp.tabHome'), icon: Home },
     { value: 'reports', label: t('clientApp.tabReports'), icon: FileText },
@@ -135,12 +137,25 @@ function SpaceView({ data }: { data: Space }) {
   ];
   return (
     <div className="client-app" style={brand ? { ['--brand' as string]: brand } : undefined}>
-      <header className="row nowrap" style={{ padding: '1rem 0 .5rem' }}>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: '1.35rem' }} className="trunc">{view.project.name}</h1>
-          <span className="muted small">{t('clientPortal.by', { company: view.company.name })}</span>
+      {/* Spec 090: the client's space opens on their site: its latest validated photo, its progress. */}
+      <header className={`ca-hero ${cover ? '' : 'plain'}`}>
+        {cover ? <img src={`/api/portal/${token}/file/${cover.id}`} alt="" /> : null}
+        <div className="ca-hero-top">
+          <span className="ca-logo">{view.company.name.split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}</span>
+          <span className="grow trunc">{view.company.name}</span>
+          <LanguageSwitch />
         </div>
-        <LanguageSwitch />
+        <div className="ca-hero-bottom">
+          <div className="grow" style={{ minWidth: 0 }}>
+            <span className="ca-hero-kicker">{t('clientApp.yourSite')}</span>
+            <h1 className="trunc">{view.project.name}</h1>
+          </div>
+          <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={t('clientApp.progressDone', { pct: view.project.progress })}>
+            <circle cx="38" cy="38" r="33" fill="rgba(19,32,24,.55)" stroke="rgba(255,255,255,.2)" strokeWidth="6" />
+            <circle className="ca-ring" cx="38" cy="38" r="33" fill="none" stroke="#f0a27f" strokeWidth="6" strokeLinecap="round" strokeDasharray="207.3" strokeDashoffset={207.3 * (1 - view.project.progress / 100)} transform="rotate(-90 38 38)" />
+            <text x="38" y="43" textAnchor="middle" className="ca-ring-text">{view.project.progress} %</text>
+          </svg>
+        </div>
       </header>
 
       {tab === 'home' ? <HomeTab data={data} money={money} date={date} onTab={setTab} onSign={setSigning} /> : null}
@@ -215,13 +230,15 @@ function HomeTab({ data, money, date, onTab, onSign }: {
         {!todo ? <p className="notice ok"><CircleCheck size={18} />{t('clientApp.nothingTodo')}</p> : null}
       </section>
 
+      {next ? (
+        <section className="card ca-next">
+          <span className="ca-next-icon"><Home size={19} /></span>
+          <span><span className="small muted">{t('clientApp.nextLabel')}</span><b style={{ display: 'block' }}>{next.name}</b>
+            <span className="small muted">{date(next.plannedOn)}{view.project.endDate ? ` · ${t('clientPortal.endPlanned', { date: date(view.project.endDate) })}` : ''}</span></span>
+        </section>
+      ) : null}
       <section className="card stack">
-        <div className="row nowrap" style={{ alignItems: 'baseline' }}>
-          <span style={{ fontSize: '2.6rem', fontWeight: 800, color: 'var(--brand)' }}>{view.project.progress} %</span>
-          <span className="sp" />
-          {view.project.endDate ? <span className="muted small">{t('clientPortal.endPlanned', { date: date(view.project.endDate) })}</span> : null}
-        </div>
-        {next ? <p className="small" style={{ margin: 0 }}>{t('clientApp.nextStep', { name: next.name, date: date(next.plannedOn) })}</p> : null}
+        <h2 className="ca-h">{t('clientApp.stepsTitle')}</h2>
         <Phases view={view} date={date} />
       </section>
 
