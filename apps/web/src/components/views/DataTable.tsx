@@ -196,10 +196,19 @@ export function DataTable<T>({
       <div className="dt-cards only-m">
         {rows.map((row) => (
           <button key={rowId(row)} type="button" onContextMenu={rowMenu ? (event) => setMenu({ row, at: menuAt(event) }) : undefined} className="dt-card" style={{ textAlign: 'left', font: 'inherit', color: 'inherit', cursor: onRowClick ? 'pointer' : 'default' }} onClick={() => onRowClick?.(row)}>
-            <div style={{ fontWeight: 600 }}>{columns[0]!.cell(row)}</div>
-            {columns.slice(1).filter((column) => column.mobile !== false && !state.hidden.includes(column.key)).slice(0, 4).map((column) => (
-              <div key={column.key} className="dc-row"><span>{column.label}</span><span>{column.cell(row)}</span></div>
-            ))}
+            {(() => {
+              // Spec 090: on a phone a row is a card: what it is, its amount on the right, then a few facts.
+              const shown = columns.slice(1).filter((column) => column.mobile !== false && !state.hidden.includes(column.key));
+              const amount = shown.find((column) => column.align === 'right');
+              return (
+                <>
+                  <div className="dc-head"><span className="dc-title">{columns[0]!.cell(row)}</span>{amount ? <span className="dc-amount">{amount.cell(row)}</span> : null}</div>
+                  {shown.filter((column) => column !== amount).slice(0, 4).map((column) => (
+                    <div key={column.key} className="dc-row"><span>{column.label}</span><span>{column.cell(row)}</span></div>
+                  ))}
+                </>
+              );
+            })()}
           </button>
         ))}
         {onAdd ? <button type="button" className="btn secondary" onClick={onAdd}><Plus size={15} />{addLabel}</button> : null}
