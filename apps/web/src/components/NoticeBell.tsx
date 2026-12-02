@@ -19,10 +19,13 @@ export function NoticeBell({ className = 'icon-btn' }: { className?: string }) {
   }, []);
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 60_000);
-    const onFocus = () => void load();
-    window.addEventListener('focus', onFocus);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+    // Spec 091: no timer. The bell reads again when the person comes back to the page (at most once a
+    // minute), so an office left open on a desk lets the database sleep; new notices also arrive by push.
+    let last = Date.now();
+    const again = () => { if (document.visibilityState === 'visible' && Date.now() - last > 60_000) { last = Date.now(); void load(); } };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => { window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again); };
   }, [load]);
   useEffect(() => {
     if (!open) return;
