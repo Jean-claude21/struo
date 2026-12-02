@@ -116,14 +116,15 @@ export const getProjectPage = createServerFn({ method: 'GET' })
           core.listClients(db, actor),
           core.listMembers(db, actor),
         ]);
-      const [settings, tasks, notes, subcontracts, labour, changeOrders, contract] = await Promise.all([
+      const [settings, tasks, notes, subcontracts, labour, changeOrders, contract, allAlerts] = await Promise.all([
         core.getSettings(db, actor), core.listTasks(db, actor, { projectId: data.id }), core.listNotes(db, actor, data.id),
         core.listSubcontracts(db, actor, { projectId: data.id }), core.labourByProject(db, actor),
-        core.listChangeOrders(db, actor, data.id), core.contractValue(db, actor, data.id),
+        core.listChangeOrders(db, actor, data.id), core.contractValue(db, actor, data.id), core.listAlerts(db, actor),
       ]);
+      const alerts = allAlerts.filter((alert) => alert.projectId === data.id);
       return {
         role: actor.role, userId: actor.userId, project, reports, incidents, invoices, payments, documents, milestones,
-        expenses, messages, links, configuration, clients, members, companyName: settings.name, tasks, notes, subcontracts, labour: labour.find((row) => row.projectId === data.id) ?? null, canRates: core.can(actor.role, 'crew.rates'), changeOrders, contract,
+        expenses, messages, links, configuration, clients, members, companyName: settings.name, tasks, notes, subcontracts, labour: labour.find((row) => row.projectId === data.id) ?? null, canRates: core.can(actor.role, 'crew.rates'), changeOrders, contract, alerts,
       };
     }),
   );

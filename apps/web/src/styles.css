@@ -651,6 +651,35 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
 .tabs.counted .t-count { font: 600 .72rem var(--mono); background: var(--surface-2); color: var(--ink-2); border-radius: 6px; padding: 0 .4rem; margin-left: .3rem; }
 .tabs.counted .t-count.bad { background: var(--bad-soft); color: var(--bad); }
 
+/* site sheet (spec 089): its own menu, office / client view, what blocks */
+.site-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-top: .5rem; }
+.site-nav { position: sticky; top: 64px; display: flex; flex-direction: column; gap: .2rem; padding: .6rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg-side); }
+.site-view { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: .4rem; }
+.site-view button { justify-content: center; min-height: 32px; }
+.site-group { display: flex; flex-direction: column; gap: 1px; }
+.site-group-h { font-size: .76rem; font-weight: 600; color: var(--ink-faint); padding: .7rem .55rem .25rem; }
+.site-link { display: flex; align-items: center; gap: .5rem; min-height: 34px; padding: 0 .55rem; border: 0; background: none; border-radius: var(--radius); font: 500 .9rem var(--font); color: var(--ink-2); cursor: pointer; text-align: left; transition: background var(--dur) var(--ease); }
+.site-link:hover { background: var(--surface-2); color: var(--ink); }
+.site-link.active { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: 0 0 0 1px var(--line); }
+.site-main { min-width: 0; display: flex; flex-direction: column; gap: 1rem; animation: page-in .3s cubic-bezier(.16, 1, .3, 1) both; }
+.blockers { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.blocker { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+.blocker.critical { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); background: color-mix(in srgb, var(--bad-soft) 45%, var(--surface)); }
+.blocker h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.02em; }
+.also-open { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); padding: .9rem 1rem; display: flex; flex-direction: column; gap: .35rem; font-size: .88rem; }
+.also-row { display: flex; gap: .5rem; align-items: baseline; color: var(--ink-2); text-decoration: none; padding: .25rem 0; border-top: 1px solid var(--divider); }
+.also-row:hover { color: var(--ink); }
+.dot.critical { --c: var(--bad); } .dot.important, .dot.warning { --c: var(--warn); } .dot.info { --c: var(--info); }
+@media (max-width: 900px) {
+  .site-shell { grid-template-columns: 1fr; }
+  .site-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: .4rem; gap: .3rem; }
+  .site-view { margin: 0; flex-shrink: 0; }
+  .site-group { flex-direction: row; flex-shrink: 0; }
+  .site-group-h { display: none; }
+  .site-link { flex-shrink: 0; white-space: nowrap; }
+  .blockers { grid-template-columns: 1fr; }
+}
+
 /* charts (spec 089): pointing reads the values; the line draws itself, bars rise once */
 .chart-wrap { position: relative; }
 .chart-caption { margin: .2rem 0 0; font-size: .82rem; font-weight: 600; color: var(--ink-soft); }

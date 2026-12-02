@@ -16,6 +16,11 @@ export const uxFr = {
     tabs: { all: 'Tous', running: 'En cours', blocked: 'Bloqués', done: 'Terminés' },
     planned: 'prévu {pct} %',
   },
+  siteNav: {
+    site: 'Chantier', field: 'Terrain', money: 'Argent', client: 'Client',
+    view: 'Point de vue', office: 'Vue bureau', clientView: 'Vue client',
+    alsoOpen: 'Aussi en cours · {n}',
+  },
   cells: {
     paid: 'Payée',
     nothingPaid: 'Rien reçu',

@@ -13,7 +13,7 @@ has the history to compute it.
 | 2 | App foundations: alert colour distinct from the brand, readable orange buttons in dark mode, one data palette, navigation in sections with counters, charts you can point at | ✅ |
 | 3 | Today: headline figure, tiles with real changes, « to handle » list with filters, interactive cash chart, sites with planned progress | ✅ |
 | 4 | Talking tables: sites (« waiting on », tabs with counts), invoices (currency, paid/remaining, due chip), client country with flag | ✅ |
-| 5 | Site sheet: its own menu, office view / client view, what blocks, phases timeline | ⏳ |
+| 5 | Site sheet: its own menu, office view / client view, what blocks | ✅ |
 | 6 | Progress claim approval chain (« what happens when you approve »), engineer report review (checks against evidence) | ⏳ |
 | 7 | First start (country, currency, VAT, live preview, first steps) and the phone layout | ⏳ |
 
@@ -65,3 +65,13 @@ Proof: local run at 1440×900 and 390×844 (no console error, no horizontal over
 
 Proof: `packages/core/tests/v2.test.ts` (country kept upper-cased, refused when not a code; planned
 share of time), screenshots of invoices, sites and clients.
+
+## Step 5 — site sheet
+
+- The 14 flat tabs become the site's own menu in four groups (Site, Field, Money, Client), each entry
+  with what waits in it (reports to approve, overdue invoices, documents to fix); on a phone the menu
+  scrolls sideways.
+- « Office view / Client view »: the client view opens the client tab and its live preview of what the
+  client sees (no costs, no margins).
+- « What blocks »: the site's most pressing alert, worded short, with « Open »; « Also open » lists the
+  next ones. The site's alerts come with the page (`listAlerts`, filtered on the site).

@@ -17,6 +17,11 @@ export const uxEn: typeof uxFr = {
     tabs: { all: 'All', running: 'In progress', blocked: 'Blocked', done: 'Done' },
     planned: 'planned {pct} %',
   },
+  siteNav: {
+    site: 'Site', field: 'Field', money: 'Money', client: 'Client',
+    view: 'Point of view', office: 'Office view', clientView: 'Client view',
+    alsoOpen: 'Also open · {n}',
+  },
   cells: {
     paid: 'Paid',
     nothingPaid: 'Nothing received',
