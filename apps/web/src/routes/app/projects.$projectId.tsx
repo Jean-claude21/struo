@@ -210,7 +210,7 @@ function Overview({ data }: { data: Data }) {
       <div className="grid-3">
         <Panel title={t('projects.progress')}>
           <div className="row nowrap" style={{ gap: '1rem' }}>
-            <Donut size={130} thickness={14} label={`${project.progressPct} %`} segments={[{ value: project.progressPct, color: 'var(--brand)' }, { value: 100 - project.progressPct, color: 'transparent' }]}
+            <Donut size={130} thickness={14} label={`${project.progressPct} %`} segments={[{ value: project.progressPct, color: 'var(--data-1)' }, { value: 100 - project.progressPct, color: 'transparent' }]}
               center={<b>{project.progressPct} %</b>} />
             <div className="stack grow" style={{ gap: '.45rem' }}>
               {project.phases.map((phase) => (

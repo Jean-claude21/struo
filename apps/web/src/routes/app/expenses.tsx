@@ -84,8 +84,8 @@ function Expenses() {
             <>
               <BarChart categories={segments.map((segment) => segment.segment)} locale={locale} label={t('expenses.bySegment')}
                 highlight={best ? segments.indexOf(best) : undefined}
-                series={[{ values: segments.map((segment) => Number(segment.invoicedMinor)), color: 'var(--brand)' }, { values: segments.map((segment) => Number(segment.spentMinor)), color: 'var(--surface-3)' }]} />
-              <Legend items={[{ label: t('expenses.invoiced'), color: 'var(--brand)' }, { label: t('expenses.spent'), color: 'var(--surface-3)' }]} />
+                series={[{ values: segments.map((segment) => Number(segment.invoicedMinor)), color: 'var(--data-1)' }, { values: segments.map((segment) => Number(segment.spentMinor)), color: 'var(--surface-3)' }]} />
+              <Legend items={[{ label: t('expenses.invoiced'), color: 'var(--data-1)' }, { label: t('expenses.spent'), color: 'var(--surface-3)' }]} />
             </>
           ) : <p className="muted">{t('expenses.noExpenses')}</p>}
         </Panel>
