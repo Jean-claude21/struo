@@ -2663,3 +2663,23 @@ th { letter-spacing: 0; }
 /* Spec 093 : les mesures d'avancement en encre ; l'orange garde les actions et le repère d'aujourd'hui. */
 .progress > span, .gantt-bar > span { background: var(--data-1); }
 .matrix .m-cell > i { background: var(--data-1); }
+/* Spec 093 : rail de navigation sombre, comme la maquette validée. Les menus s'ouvrent dans un portail,
+   ils gardent donc les couleurs de la page. */
+.sidebar {
+  --rail: #14201b; --rail-texte: #c6d1ca; --rail-faible: #8d9c93;
+  --ink: #f2f4f2; --ink-2: var(--rail-texte); --ink-soft: var(--rail-faible); --ink-faint: var(--rail-faible);
+  --surface: rgba(255, 255, 255, .05); --surface-2: rgba(255, 255, 255, .08);
+  --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .22);
+  background: var(--rail); border-right-color: var(--rail); color: var(--rail-texte); color-scheme: dark;
+}
+.sidebar .logo { color: #fff; }
+.sidebar .company-switch .c-logo { background: rgba(255, 255, 255, .1); color: #fff; }
+.sidebar .nav-link:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.sidebar .nav-link.active { background: rgba(255, 255, 255, .1); color: #fff; font-weight: 600; }
+.sidebar .nav-link.active svg { color: var(--brand); }
+.sidebar .nav-link.active .n-count { color: #fff; }
+.sidebar .n-badge { background: rgba(255, 255, 255, .1); color: var(--rail-texte); }
+.sidebar .nav-link.active .n-badge { background: var(--brand-btn); color: #fff; }
+.sidebar .side-section:hover { color: #fff; }
+.sidebar .kbd { background: transparent; border-color: rgba(255, 255, 255, .2); color: var(--rail-faible); }
+.sidebar :focus-visible { outline-color: #ed5a32; }

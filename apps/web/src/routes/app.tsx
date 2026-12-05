@@ -217,7 +217,7 @@ function OfficeLayout() {
     <div className="layout">
       {sideOpen ? <button type="button" className="scrim only-m" aria-label={t('ui.close')} onClick={() => setSideOpen(false)} /> : null}
       <nav className={`sidebar ${sideOpen ? 'open' : ''}`} aria-label="Struo">
-        <div className="logo"><BrandMark size={26} /><span>struo</span></div>
+        <div className="logo"><BrandMark size={26} onDark /><span>struo</span></div>
         <Popover
           width={240}
           trigger={(props) => (
