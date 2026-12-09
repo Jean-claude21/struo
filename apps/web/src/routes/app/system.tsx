@@ -1,6 +1,7 @@
 // Design system (spec 020): the tokens and components of Struo, live, in both themes — and the empty,
 // loading and error states every page uses. The reference when building a screen.
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { getShell } from '@/features/shell/server.ts';
 import { useState } from 'react';
 import { FolderKanban, Lock, Plus, ServerCrash, Star, Wallet } from 'lucide-react';
 import { AreaChart, BarChart, Donut, Gauge, Legend, Sparkline } from '@/components/charts.tsx';
@@ -8,7 +9,14 @@ import { Avatar, AvatarStack, EmptyState, KpiTile, PageHeader, Panel, Progress, 
 import { useI18n } from '@/i18n/index.tsx';
 import { applyTheme, readTheme, type Theme } from '@/lib/theme.ts';
 
-export const Route = createFileRoute('/app/system')({ component: System });
+// Spec 095: a reference for the people building Struo, not a page for the companies using it.
+export const Route = createFileRoute('/app/system')({
+  loader: async () => {
+    const { viewer } = await getShell();
+    if (!viewer?.platformAdmin) throw redirect({ to: '/app' });
+  },
+  component: System,
+});
 
 const TOKENS = [
   ['brand', '--brand'], ['brand-soft', '--brand-soft'], ['ink', '--ink'], ['ink-2', '--ink-2'], ['ink-soft', '--ink-soft'], ['ink-faint', '--ink-faint'],

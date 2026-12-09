@@ -1,5 +1,5 @@
 // Demo company with fictional data (never in production): « Kekeli Construction SARL », a building
-// company in Lomé with a team of seven, nine sites at every stage (studies, foundations, structure,
+// company with a team of seven, nine sites at every stage (studies, foundations, structure,
 // roofing, finishing, done, suspended, not started), twelve months of field reports with photos,
 // validated progress, invoices, payments, reminders, expenses, milestones linked by dependencies,
 // documents, incidents, deliveries, checklists, signed reports and client spaces with messages.

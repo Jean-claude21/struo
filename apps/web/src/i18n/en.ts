@@ -231,7 +231,7 @@ export const en: Catalog = {
     compliance: 'Document compliance',
     reportsWeek: 'Field reports (7 d)',
     photosWeek: 'Photos (7 d)',
-    openIncidents: 'Open incidents',
+    openIncidents: 'Unresolved incidents',
     projectsHealth: 'Projects health',
     activity: 'Recent activity',
     trialEnds: 'Free trial until {date}.',

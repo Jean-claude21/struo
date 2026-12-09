@@ -1,4 +1,5 @@
 import { can, sees } from '@struo/core/permissions';
+import { SitePlace, placeFrom } from '@/components/SitePlace.tsx';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DocumentDialog, ExpenseDialog, InvoiceDialog, MilestoneDialog, PaymentDialog, ReminderDialog, ReportCard } from '@/components/forms.tsx';
@@ -9,10 +10,10 @@ import {
 } from '@/features/office/server.ts';
 import { DocumentRows, InvoiceTable, MilestoneRows } from '@/components/tables.tsx';
 import { ClientTab } from '@/components/ClientInvite.tsx';
-import { Donut, HBars } from '@/components/charts.tsx';
 import { Drawer, KpiTile, Panel, Progress as Bar, StatusChip } from '@/components/kit.tsx';
 import { MoneyCell } from '@/components/cells.tsx';
 import { EndHint } from '@/components/SiteBits.tsx';
+import { plannedPct, siteGroup } from '@/components/SiteLines.tsx';
 import { alertParams, alertTarget } from '@/components/AlertList.tsx';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { NotesThread, TaskBoard } from '@/components/Work.tsx';
@@ -56,7 +57,7 @@ function ProjectPage() {
               <div className="row tight" style={{ marginTop: '.35rem' }}>
                 <span className="badge" style={cover ? { background: 'rgba(255,255,255,.9)', color: '#2b2b2b' } : undefined}><StatusChip shape={statusShape} label={t(`status.${project.status}`)} /></span>
                 {project.typeName ? <span className="badge" style={cover ? { background: 'rgba(255,255,255,.9)', color: '#2b2b2b' } : undefined}>{project.typeName}</span> : null}
-                <Badge tone={project.health}>{t(`status.${project.health}`)}</Badge>
+                <Badge tone={project.health}>{t('sitex.money', { state: t(`status.${project.health}`).toLowerCase() })}</Badge>
                 {project.clientName ? <span className="small" style={{ opacity: .9 }}>{project.clientName}</span> : null}
               </div>
               {project.startDate && project.endDate ? (
@@ -88,7 +89,7 @@ function ProjectPage() {
       <div className="site-shell">
       <SiteNav tabs={tabs} tab={tab} setTab={setTab} data={data} />
       <div className="site-main" key={tab}>
-      {tab === 'overview' ? <><Blockers data={data} /><Overview data={data} /></> : null}
+      {tab === 'overview' ? <><SiteHead data={data} setTab={setTab} /><Blockers data={data} /><Overview data={data} setTab={setTab} /></> : null}
       {tab === 'work' ? (
         <div className="grid-main">
           <TaskBoard tasks={data.tasks} members={data.members} projectId={project.id} role={data.role} userId={data.userId} milestones={data.milestones.map((milestone) => ({ id: milestone.id, name: milestone.name }))} phases={project.phases.map((phase) => ({ id: phase.id, name: phase.name }))} />
@@ -160,6 +161,32 @@ function SiteNav({ tabs, tab, setTab, data }: { tabs: Tab[]; tab: Tab; setTab: (
   );
 }
 
+/**
+ * The answer to « is this site on track? » in one sentence: its state by the shared rule (decision
+ * 0007, same as Today and the sites list), done against the time elapsed, what waits for validation
+ * and the next milestone.
+ */
+function SiteHead({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) {
+  const { t, locale } = useI18n();
+  const { project } = data;
+  const planned = project.status === 'pending' ? null : plannedPct(project);
+  const group = siteGroup(project, planned, data.alerts[0]);
+  const delta = planned === null ? null : project.progressPct - planned;
+  const toReview = data.reports.filter((report) => report.status === 'submitted').length;
+  const next = data.milestones.find((milestone) => milestone.status === 'late') ?? data.milestones.find((milestone) => milestone.status !== 'done');
+  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
+  return (
+    <p className="mn-phrase site-head">
+      <b className={group === 'block' ? 'is-hot' : undefined}>{t(`sitex.${group}` as MessageKey)}</b>{' '}
+      {group === 'done' ? null : planned === null ? t('sitex.notStarted') : (
+        <>{t('sitex.progress', { done: project.progressPct, planned })}{delta !== null && delta < -3 ? t('sitex.behind', { n: -delta }) : t('sitex.onPlan')}</>
+      )}{' '}
+      {toReview ? <><button type="button" className="link-btn" onClick={() => setTab('field')}>{t(toReview === 1 ? 'sitex.toReviewOne' : 'sitex.toReview', { n: toReview })}</button>. </> : null}
+      {next && group !== 'done' ? (next.status === 'late' ? t('sitex.nextLate', { name: next.name, n: next.delayDays }) : t('sitex.next', { name: next.name, date: date(next.plannedOn) })) : null}
+    </p>
+  );
+}
+
 /** What blocks this site, and what else is open: the site's alerts, most pressing first. */
 function Blockers({ data }: { data: Data }) {
   const { t, locale } = useI18n();
@@ -177,7 +204,7 @@ function Blockers({ data }: { data: Data }) {
         <aside className="also-open">
           <b>{t('siteNav.alsoOpen', { n: others.length })}</b>
           {others.slice(0, 4).map((alert, index) => (
-            <a key={`${alert.kind}-${index}`} href={alertTarget(alert)} className="also-row"><span className={`dot ${alert.severity}`} />{text(alert)}</a>
+            <a key={`${alert.kind}-${index}`} href={alertTarget(alert)} className="also-row" title={text(alert)}><span className={`dot ${alert.severity}`} /><span className="also-text">{text(alert)}</span></a>
           ))}
         </aside>
       ) : null}
@@ -185,14 +212,13 @@ function Blockers({ data }: { data: Data }) {
   );
 }
 
-function Overview({ data }: { data: Data }) {
+function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) {
   const { t, locale } = useI18n();
   const { project } = data;
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const canWrite = can(data.role, 'projects.write');
   const { run, error, busy, setError } = useAction();
-  const money = (minor: number) => formatMoney(locale, minor, project.currencyCode);
   const journal = data.reports.slice(0, 6);
   // Spec 047: every photo of the site in one viewer, newest report first.
   const view = usePhotoViewer();
@@ -205,32 +231,10 @@ function Overview({ data }: { data: Data }) {
   const upcoming = data.milestones.filter((milestone) => milestone.status !== 'done').slice(0, 5);
   const openIncidents = data.incidents.filter((incident) => incident.status !== 'resolved');
   const photos = data.reports.flatMap((report) => report.photos);
+  const toReview = data.reports.filter((report) => report.status === 'submitted').length;
   return (
     <div className="stack">
-      <div className="grid-3">
-        <Panel title={t('projects.progress')}>
-          <div className="row nowrap" style={{ gap: '1rem' }}>
-            <Donut size={130} thickness={14} label={`${project.progressPct} %`} segments={[{ value: project.progressPct, color: 'var(--brand)' }, { value: 100 - project.progressPct, color: 'transparent' }]}
-              center={<b>{project.progressPct} %</b>} />
-            <div className="stack grow" style={{ gap: '.45rem' }}>
-              {project.phases.map((phase) => (
-                <div key={phase.id} className="stack" style={{ gap: 2 }}>
-                  <span className="xsmall muted">{phase.name}</span><Progress value={phase.progressPct} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </Panel>
-        {sees(data.role, 'finance') ? (
-          <Panel title={t('projects.budget')}>
-            <HBars format={money} items={[
-              { label: t('projects.budget'), value: project.budgetMinor, color: 'var(--ink-faint)' },
-              { label: t('expenses.spent'), value: project.finance.spentMinor, color: 'var(--warn)' },
-              { label: t('dashboard.invoiced'), value: project.finance.invoicedNetMinor, color: 'var(--info)' },
-              { label: t('dashboard.collected'), value: project.finance.collectedMinor, color: 'var(--ok)' },
-            ]} />
-          </Panel>
-        ) : null}
+      <div className="grid-2">
         <Panel title={t('projects.compliance')} sub={project.compliancePct === null ? '' : `${project.compliancePct} %`}>
           <div className="stack" style={{ gap: '.45rem' }}>
             {data.documents.filter((document) => document.required).map((document) => (
@@ -252,11 +256,13 @@ function Overview({ data }: { data: Data }) {
         </Panel>
       </div>
       {journal.length ? (
-        <Panel title={t('field.reports')}>
+        <Panel title={t('field.reports')} sub={toReview ? t('sitex.reportsWaiting', { n: toReview }) : undefined}
+          actions={data.reports.length > journal.length ? <button type="button" className="btn ghost small" onClick={() => setTab('field')}>{t('sitex.allReports', { n: data.reports.length })}</button> : undefined}>
           <div className="timeline-v">
             {journal.map((report) => (
               <div key={report.id} className="tv-item" style={{ ['--c' as string]: report.status === 'validated' ? 'var(--ok)' : report.status === 'rejected' ? 'var(--bad)' : 'var(--brand)' }}>
                 <div className="row tight small"><b>{report.authorName}</b><span className="faint"><DateText value={report.takenAt} time /></span>
+                  <span className={`badge ${report.status === 'validated' ? 'ok' : report.status === 'rejected' ? 'bad' : 'warn'}`}>{t(`field.${report.status === 'validated' ? 'validated' : report.status === 'rejected' ? 'rejected' : 'submitted'}`)}</span>
                   {report.phaseName && report.progressPct !== null ? <span className="badge brand">{report.phaseName} {report.progressPct} %</span> : null}</div>
                 {report.note ? <p style={{ margin: '.25rem 0' }}>{report.note}</p> : null}
                 {report.photos.length ? (
@@ -295,6 +301,7 @@ function Overview({ data }: { data: Data }) {
               ))}
             </div>
           ) : <p className="muted small" style={{ margin: 0 }}>{t('site.noIncidents')}</p>}
+          {openIncidents.length > 4 ? <button type="button" className="btn ghost small" style={{ marginTop: '.5rem' }} onClick={() => setTab('field')}>{t('sitex.allIncidents', { n: openIncidents.length })}</button> : null}
         </Panel>
         <Panel title={t('site.photos')} sub={t('site.photosSub', { n: photos.length })}>
           {photos.length ? (
@@ -392,7 +399,7 @@ function ProjectEdit({ data }: { data: Data }) {
                 id: project.id,
                 patch: {
                   name: v.name, code: v.code, status: v.status, typeId: v.typeId || null, clientId: v.clientId || null, managerId: v.managerId || null,
-                  location: v.location || null, startDate: v.startDate || null, endDate: v.endDate || null, budgetMinor, description: v.description || null,
+                  location: v.location || null, ...placeFrom(v), startDate: v.startDate || null, endDate: v.endDate || null, budgetMinor, description: v.description || null,
                 },
               },
             }),
@@ -451,6 +458,7 @@ function ProjectEdit({ data }: { data: Data }) {
           <Field label={t('projects.location')}>
             <input name="location" defaultValue={project.location ?? ''} />
           </Field>
+          <div className="span-all"><SitePlace initial={project.latitude !== null && project.longitude !== null ? { latitude: project.latitude, longitude: project.longitude } : null} /></div>
           <Field label={t('projects.start')}>
             <input name="startDate" type="date" defaultValue={project.startDate ?? ''} />
           </Field>

@@ -168,8 +168,15 @@ export const getClients = createServerFn({ method: 'GET' }).handler(() =>
       canFinance ? core.listInvoices(db, actor) : Promise.resolve([]),
       core.getSettings(db, actor),
     ]);
+    // What each client still owes, summed here on the server (never in the browser).
+    const clientOf = new Map(projects.map((project) => [project.id, project.clientId]));
+    const balances: Record<string, number> = {};
+    for (const invoice of invoices) {
+      const clientId = clientOf.get(invoice.projectId);
+      if (clientId && invoice.status === 'issued' && invoice.balanceMinor > 0) balances[clientId] = (balances[clientId] ?? 0) + invoice.balanceMinor;
+    }
     return {
-      role: actor.role, clients, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
+      role: actor.role, canFinance, clients, balances, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name, clientId: project.clientId, status: project.status, progressPct: project.progressPct })),
       invoices: invoices.filter((invoice) => invoice.status === 'issued' && invoice.balanceMinor > 0)
         .map((invoice) => ({ id: invoice.id, number: invoice.number, projectId: invoice.projectId, balanceMinor: invoice.balanceMinor, overdueDays: invoice.overdueDays })),
@@ -256,8 +263,10 @@ export const getFinance = createServerFn({ method: 'GET' }).handler(() =>
       core.getSettings(db, actor),
       core.listPaymentClaims(db, actor),
     ]);
+    // Spec 094: the cash curve at the top of the page, for the roles that see the company's cash.
+    const cash = core.can(actor.role, 'cash.read') ? await core.cashForecast(db, actor).catch(() => null) : null;
     return {
-      role: actor.role, invoices, payments, aging, summary, settings, claims,
+      role: actor.role, invoices, payments, aging, summary, settings, claims, cash,
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name })),
       channels: { whatsapp: messenger.configured, email: mailer.configured, ai: drafter.configured },
     };
@@ -315,9 +324,16 @@ export const getInvoiceEditor = createServerFn({ method: 'GET' })
   .validator(idOf)
   .handler(({ data }) =>
     act(async (actor) => {
-      const { db } = runtime();
+      const { db, messenger, mailer } = runtime();
       const [invoice, settings] = await Promise.all([core.getInvoiceForEdit(db, actor, data.id), core.getInvoiceSettings(db, actor)]);
-      return { invoice, settings, role: actor.role };
+      // Spec 095: an issued invoice is followed, not edited — what was paid, what remains, the reminders.
+      let follow: null | { row: core.InvoiceRow; payments: Awaited<ReturnType<typeof core.listPayments>> } = null;
+      if (invoice.status !== 'draft' && core.can(actor.role, 'finance.read')) {
+        const [rows, payments] = await Promise.all([core.listInvoices(db, actor, { projectId: invoice.projectId }), core.listPayments(db, actor, { projectId: invoice.projectId, limit: 500 })]);
+        const row = rows.find((item) => item.id === invoice.id);
+        if (row) follow = { row, payments: payments.filter((payment) => payment.invoiceNumber === row.number) };
+      }
+      return { invoice, settings, role: actor.role, follow, channels: { whatsapp: messenger.configured, email: mailer.configured } };
     }),
   );
 

@@ -17,7 +17,11 @@ export async function fieldSnapshot(db: Db, actor: Actor) {
                           from project_phase ph where ph.project_id = p.id), '[]') as phases,
               -- Spec 047: the crew of the last day someone was ticked here, to start from.
               coalesce((select json_agg(a.worker_id) from worker_attendance a where a.project_id = p.id
-                          and a.day = (select max(b.day) from worker_attendance b where b.project_id = p.id)), '[]') as "lastCrew"
+                          and a.day = (select max(b.day) from worker_attendance b where b.project_id = p.id)), '[]') as "lastCrew",
+              -- Spec 094: the site's latest report, so the site lead sees what is done today and what the office said.
+              (select json_build_object('id', r.id, 'takenAt', r.taken_at, 'status', r.status, 'reviewNote', r.review_note,
+                                        'phaseName', (select ph.name from project_phase ph where ph.id = r.phase_id))
+                 from site_report r where r.project_id = p.id order by r.taken_at desc limit 1) as "lastReport"
          from project p join project_progress pp on pp.project_id = p.id
         where p.org_id = $1 and p.archived_at is null and p.status in ('active', 'pending', 'suspended')
         order by case p.status when 'active' then 0 else 1 end, p.code`,
@@ -35,6 +39,7 @@ export async function fieldSnapshot(db: Db, actor: Actor) {
       projects: rows as {
         id: string; code: string; name: string; location: string | null; status: string; progressPct: number;
         latitude: number | null; longitude: number | null; phases: { id: string; name: string; progressPct: number }[]; lastCrew: string[];
+        lastReport: { id: string; takenAt: string; status: 'submitted' | 'validated' | 'rejected'; reviewNote: string | null; phaseName: string | null } | null;
       }[],
       workers: workers.rows,
       tasks: tasks.rows,
@@ -164,12 +169,19 @@ export interface ReportRow {
   note: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Metres between where the report was taken and the site's recorded position (null when either is unknown). */
+  distanceM: number | null;
+  /** Whether the site has a recorded position at all. */
+  sitePlaced: boolean;
   takenAt: string;
   status: 'submitted' | 'validated' | 'rejected';
   reviewNote: string | null;
   hasAudio: boolean;
   transcript: string | null;
   transcriptStatus: 'none' | 'pending' | 'done' | 'failed';
+  /** Spec 094: what Struo read on the photos (null until read, or without a reader). */
+  aiReading: (PhotoReading & { model: string; readAt: string }) | null;
+  aiReadingStatus: 'none' | 'pending' | 'done' | 'failed';
   photos: { id: string; takenAt: string }[];
 }
 
@@ -183,8 +195,14 @@ export async function listReports(
       `select r.id, r.project_id as "projectId", p.code as "projectCode", p.name as "projectName", ph.name as "phaseName",
               ph.progress_pct as "phaseProgressPct", r.phase_id as "phaseId", u.name as "authorName", r.author_id as "authorId", r.reviewed_at as "reviewedAt",
               r.progress_pct as "progressPct", r.note, r.latitude, r.longitude, r.taken_at as "takenAt", r.status,
+              (p.latitude is not null and p.longitude is not null) as "sitePlaced",
+              case when r.latitude is null or r.longitude is null or p.latitude is null or p.longitude is null then null
+                   else round(2 * 6371000 * asin(least(1, sqrt(
+                     power(sin(radians(r.latitude - p.latitude) / 2), 2)
+                     + cos(radians(p.latitude)) * cos(radians(r.latitude)) * power(sin(radians(r.longitude - p.longitude) / 2), 2)))))::int end as "distanceM",
               r.review_note as "reviewNote", r.audio_key is not null as "hasAudio", r.transcript,
               r.transcript_status as "transcriptStatus",
+              r.ai_reading as "aiReading", r.ai_reading_status as "aiReadingStatus",
               coalesce((select json_agg(json_build_object('id', f.id, 'takenAt', f.taken_at) order by f.taken_at)
                           from report_photo f where f.report_id = r.id), '[]') as photos
          from site_report r join project p on p.id = r.project_id
@@ -302,6 +320,53 @@ export async function setReportTranscript(
       [reportId, actor.orgId, outcome.text?.slice(0, 20000) ?? null, outcome.status],
     );
     await journal(tx, actor, 'report.transcript', reportId, null, { status: outcome.status });
+  });
+}
+
+/** What Struo read on a report's photos (spec 094). Words only: it never moves a figure. */
+export interface PhotoReading {
+  seen: string;
+  notSeen: string | null;
+  supports: 'yes' | 'partly' | 'no' | 'unknown';
+}
+
+/** A report with photos waits for its reading when a reader is configured. */
+export async function markReportReading(db: Db, actor: Pick<Actor, 'userId' | 'orgId' | 'door'>, reportId: string): Promise<void> {
+  await asActor(db, actor as Actor, async (tx) => {
+    await tx.query(`update site_report set ai_reading_status = 'pending' where id = $1 and org_id = $2 and ai_reading_status = 'none'`, [reportId, actor.orgId]);
+  });
+}
+
+/** What the reader needs to know about a report: its phase, the validated and proposed progress, its note. */
+export async function reportReadingContext(db: Db, actor: Pick<Actor, 'userId' | 'orgId' | 'door'>, reportId: string) {
+  return asActor(db, actor as Actor, async (tx) => {
+    const { rows } = await tx.query<{ phase: string | null; from: number | null; to: number | null; note: string | null }>(
+      `select ph.name as phase, ph.progress_pct as "from", r.progress_pct as "to", coalesce(r.note, r.transcript) as note
+         from site_report r left join project_phase ph on ph.id = r.phase_id where r.id = $1 and r.org_id = $2`,
+      [reportId, actor.orgId]);
+    return rows[0] ?? null;
+  });
+}
+
+/** Keeps the reading of a report's photos, or notes that it failed. */
+export async function setReportReading(
+  db: Db,
+  actor: Pick<Actor, 'userId' | 'orgId' | 'door'>,
+  reportId: string,
+  outcome: { status: 'done'; reading: PhotoReading; model: string } | { status: 'failed' },
+): Promise<void> {
+  const reading = outcome.status === 'done' ? {
+    seen: outcome.reading.seen.slice(0, 600),
+    notSeen: outcome.reading.notSeen?.slice(0, 600) ?? null,
+    supports: ['yes', 'partly', 'no', 'unknown'].includes(outcome.reading.supports) ? outcome.reading.supports : 'unknown',
+    model: outcome.model, readAt: new Date().toISOString(),
+  } : null;
+  await asActor(db, actor as Actor, async (tx) => {
+    await tx.query(
+      `update site_report set ai_reading = $3, ai_reading_status = $4 where id = $1 and org_id = $2`,
+      [reportId, actor.orgId, reading, outcome.status],
+    );
+    await journal(tx, actor, 'report.reading', reportId, null, { status: outcome.status });
   });
 }
 

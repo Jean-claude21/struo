@@ -21,6 +21,15 @@ export function formatMoney(locale: string, minor: number | null | undefined, cu
   }).format(minor / 10 ** decimals).replace(/ /gu, ' '); // DM Sans has no narrow no-break space
 }
 
+/** A large amount said briefly (« 145,1 M F CFA »), for sentences and registers; tables keep the exact figure. */
+export function formatMoneyShort(locale: string, minor: number | null | undefined, currency: string): string {
+  if (minor === null || minor === undefined) return '—';
+  const decimals = decimalsOf(currency);
+  return new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', {
+    style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1,
+  }).format(minor / 10 ** decimals).replace(/ /gu, ' ');
+}
+
 /** Amount typed by a person → minor units (null when invalid). */
 export function parseMoney(text: string, currency: string): number | null {
   const clean = text.replace(/[\s  ]/gu, '').replace(',', '.');

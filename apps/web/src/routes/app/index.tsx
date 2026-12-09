@@ -4,15 +4,17 @@ import { MaterialRequests } from '@/components/MaterialRequests.tsx';
 // and clients; the engineer sees weather, phases and what to review; the accountant sees what to
 // collect and what to fix; the site lead is sent to the field app.
 import { createFileRoute, getRouteApi, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Camera, CloudRain, FileText, FolderKanban, HardHat, Receipt, Sun, TriangleAlert, Users, Wallet, ClipboardCheck, CalendarClock,
 } from 'lucide-react';
-import { AlertList, alertsFor } from '@/components/AlertList.tsx';
-import { AskCard } from '@/components/Intelligence.tsx';
+import { AlertList, alertsFor, waitingBySite } from '@/components/AlertList.tsx';
+import { BuildingKey, Decisions, useDecisions, Village } from '@/components/Morning.tsx';
+import { siteGroup } from '@/components/SiteLines.tsx';
+import { useAssistant } from '@/components/Intelligence.tsx';
 import { AreaChart, Legend, Sparkline } from '@/components/charts.tsx';
-import { EmptyState, KpiTile, Panel, Progress, StatusChip, useRelative, type Shape } from '@/components/kit.tsx';
-import { DateText, formatMoney, Money } from '@/components/ui.tsx';
+import { EmptyState, KpiTile, Panel, Progress, Seg, StatusChip, useRelative, type Shape } from '@/components/kit.tsx';
+import { DateText, formatMoney, formatMoneyShort, Money } from '@/components/ui.tsx';
 import { getDashboard } from '@/features/office/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { SitesMap } from '@/components/SitesMap.tsx';
@@ -37,6 +39,7 @@ function Today() {
   const role = data.role;
   const mine = alertsFor(data.alerts, role);
   const critical = mine.filter((alert) => alert.severity === 'critical').length;
+  const kinds = new Set(mine.map((alert) => alert.kind)).size; // one decision per kind (components/Morning.tsx)
   const summary = !mine.length ? t('today.summaryNone') : mine.length === 1 ? t('today.summaryOne')
     : critical === 1 ? t('today.summaryCriticalOne', { n: mine.length }) : critical > 1 ? t('today.summaryCriticalMany', { n: mine.length, critical }) : t('today.summaryMany', { n: mine.length });
   return (
@@ -44,13 +47,17 @@ function Today() {
       <div className="page-head">
         <div className="grow">
           <h1>{t('dashboard.hello', { name: first })}</h1>
-          <p style={{ textTransform: 'capitalize' }} suppressHydrationWarning>{dateLine}</p>
+          <p suppressHydrationWarning>{dateLine.charAt(0).toLocaleUpperCase() + dateLine.slice(1)}</p>
           {data.subscription.plan.code === 'trial' ? (
             <p className={data.subscription.trialExpired ? 'error' : 'muted small'}>
               {data.subscription.trialExpired ? t('dashboard.trialExpired') : t('dashboard.trialEnds', { date: new Intl.DateTimeFormat(locale).format(new Date(data.subscription.trialEndsAt)) })}
             </p>
           ) : null}
-          {role !== 'site_lead' ? (
+          {role === 'owner' || role === 'admin' ? (
+            <p className="mn-phrase">{kinds
+              ? <><b className={critical ? 'is-hot' : undefined}>{kinds === 1 ? t('morning.headOne') : t('morning.headMany', { n: kinds })}</b> {t('morning.headRest')}</>
+              : <b>{t('morning.headNone')}</b>}</p>
+          ) : role !== 'site_lead' ? (
             <p className={`today-summary ${critical ? 'is-bad' : mine.length ? 'is-warn' : 'is-ok'}`}>
               <i aria-hidden="true" />{summary}{mine.length ? <a href="#today-list">{t('today.summarySee')}</a> : null}
             </p>
@@ -152,7 +159,7 @@ function Clients({ data }: { data: Data }) {
               <Users size={16} style={{ color: 'var(--ink-faint)', marginTop: 3 }} />
               <span className="f-text">{t(`today.events.${key(event.command)}` as MessageKey, { client: event.clientName ?? '—' })}
                 {event.projectId ? <> · <Link to="/app/projects/$projectId" params={{ projectId: event.projectId }}>{event.projectName}</Link></> : null}</span>
-              <span className="f-time">{ago(event.at)}</span>
+              <span className="f-time" suppressHydrationWarning>{ago(event.at)}</span>
             </div>
           ))}
         </div>
@@ -171,7 +178,7 @@ const GROUP_OF: Record<string, Exclude<Group, 'all'>> = {
 };
 
 /** « To handle today », filterable by kind (money, field, documents). */
-function ToHandle({ data }: { data: Data }) {
+function ToHandle({ data, id = 'today-list' }: { data: Data; id?: string }) {
   const { t } = useI18n();
   const [group, setGroup] = useState<Group>('all');
   const mine = alertsFor(data.alerts, data.role);
@@ -179,7 +186,7 @@ function ToHandle({ data }: { data: Data }) {
   const shown = group === 'all' ? mine : mine.filter((alert) => GROUP_OF[alert.kind] === group);
   const groups = (['all', 'money', 'field', 'docs'] as const).filter((g) => g === 'all' || count(g) > 0);
   return (
-    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined} id="today-list"
+    <Panel title={t('today.toHandle')} sub={mine.length ? String(mine.length) : undefined} id={id}
       actions={groups.length > 2 ? (
         <div className="chip-filter" role="tablist" aria-label={t('today.filter')}>
           {groups.map((g) => (
@@ -194,101 +201,107 @@ function ToHandle({ data }: { data: Data }) {
   );
 }
 
-/** The headline figure: cash expected in 30 days, its curve over the next 13 weeks, its low point. */
-function HeroCash({ data, money }: { data: Data; money: (minor: number) => string }) {
-  const { t, locale } = useI18n();
-  const cash = data.cash!;
-  const low = cash.lowest.balanceMinor;
-  const week = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${cash.lowest.weekFrom}T12:00:00`));
-  return (
-    <button type="button" className="kpi-tile kpi-hero" onClick={() => { window.location.href = '/app/finance?tab=cash'; }}>
-      <span className="k-label">{t('cash.in', { n: 30 })}</span>
-      <span className="hero-row">
-        <span className={`k-value num ${cash.d30 < 0 ? 'bad' : ''}`}>{money(cash.d30)}</span>
-        <Sparkline values={cash.weeks} color="var(--hero-line)" width={200} height={52} />
-      </span>
-      <span className={`k-sub ${low < 0 ? 'bad' : ''}`}>{low < 0 ? t('cash.lowestShort', { amount: money(low) }) : t('today.lowPoint', { amount: money(low), week })}</span>
-    </button>
-  );
-}
-
-/** Sites as cards: photo, real progress against the planned share of time, health. */
-function SiteCards({ data }: { data: Data }) {
-  const { t } = useI18n();
-  const sites = data.insights.sites.filter((site) => site.status === 'active' || site.status === 'suspended').slice(0, 4);
-  if (!sites.length) return null;
-  return (
-    <Panel title={t('today.sites')} sub={t('today.plannedHint')} actions={<Link to="/app/projects" className="btn ghost small">{t('ui.seeAll')}</Link>} flush>
-      <div className="ts-cards">
-        {sites.map((site) => {
-          const planned = site.plannedPct;
-          const delta = planned === null ? null : site.progressPct - planned;
-          const late = delta !== null && delta < -3;
-          return (
-            <Link key={site.id} to="/app/projects/$projectId" params={{ projectId: site.id }} className="ts-card">
-              <span className="sc-photo">
-                {site.coverId ? <img src={`/api/files/photo/${site.coverId}`} alt="" loading="lazy" /> : <FolderKanban size={22} />}
-                <StatusChip shape={site.health === 'critical' ? 'late' : SITE_SHAPE[site.status] ?? 'todo'} label={t(`status.${site.status}` as MessageKey)} />
-              </span>
-              <span className="sc-name"><span className="sc-code">{site.code}</span> <b className="trunc">{site.name}</b></span>
-              <span className="sc-bar" aria-hidden="true">
-                <i className={late ? 'late' : ''} style={{ width: `${site.progressPct}%` }} />
-                {planned !== null && planned > 0 && planned < 100 ? <em style={{ left: `${planned}%` }} /> : null}
-              </span>
-              <span className="sc-foot">
-                <span><b className="num">{site.progressPct} %</b>{planned !== null ? ` · ${t('today.planned', { pct: planned })}` : ''}</span>
-                {delta !== null ? <span className={late ? 'bad-text' : 'ok-text'}>{delta > 0 ? '+' : ''}{delta} pts</span> : null}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </Panel>
-  );
-}
-
 // ---------------------------------------------------------------- manager (owner, admin)
+//
+// Spec 095: the page follows the manager's four morning questions, each fact in one place.
+// 1. What must I decide? — client payments to confirm, then the prepared decisions.
+// 2. Is the money fine? — cash in 30 days, what is owed (and how late), this week, margin; history.
+// 3. How are my sites? — one block, three views of the same sites (buildings, map, photos),
+//    every view using the one state rule; the field facts (reports, documents, crew) on top.
+// 4. What else happened? — recent photos and the clients' activity (the assistant is in the top bar).
 
 function Manager({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { ask } = Route.useSearch();
-  const money = (minor: number) => formatMoney(locale, minor, data.settings.currencyCode);
-  const cash = data.insights.cash;
-  const monthLabel = (month: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short' }).format(new Date(`${month}-15T12:00:00`));
-  const cumulative = (values: number[]) => values.reduce<number[]>((acc, value) => [...acc, (acc.at(-1) ?? 0) + value], []);
-  const collected = cumulative(cash.map((item) => item.collected));
-  const invoiced = cumulative(cash.map((item) => item.invoiced));
-  const f = data.finance;
-  const overduePct = f && f.receivableMinor > 0 ? Math.round((f.overdueMinor / f.receivableMinor) * 100) : 0;
+  const currency = data.settings.currencyCode;
+  const mine = alertsFor(data.alerts, data.role);
+  const decisions = useDecisions(mine, currency, data.finance?.overdueMinor ?? null);
+  // The assistant lives in the top bar (Struo IA, Ctrl J); a link /app?ask=… opens it with the question.
+  const assistant = useAssistant();
+  useEffect(() => { if (ask) assistant.open(ask); }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The decisions group the alerts by kind; every alert, one by one with its filters, stays one click away.
+  const [detail, setDetail] = useState(false);
   return (
     <>
       <PaymentClaims claims={data.claims} canWrite={data.role !== 'engineer'} onDone={() => { window.location.reload(); }} compact />
-      {f ? (
-        <div className="grid kpis kpis-hero">
-          {data.cash ? <HeroCash data={data} money={money} /> : null}
-          <button type="button" className="kpi-tile" onClick={() => { window.location.href = '/app/finance'; }}>
-            <span className="k-label"><Wallet size={15} />{t('dashboard.receivable')}</span>
-            <span className={`k-value num ${money(f.receivableMinor).length > 11 ? 'long' : ''}`}>{money(f.receivableMinor)}</span>
-            <span className="k-split" aria-hidden="true"><i style={{ width: `${100 - overduePct}%` }} /><i className="bad" style={{ width: `${overduePct}%` }} /></span>
-            <span className={`k-sub ${f.overdueMinor ? 'bad' : ''}`}>{f.overdueMinor ? t('today.overdueShort', { amount: money(f.overdueMinor) }) : t('today.nothingLate')}</span>
-            {f.dueSoonMinor ? <span className="k-sub">{t('today.dueSoonShort', { amount: money(f.dueSoonMinor) })}</span> : null}
+      <section className="mn-section" aria-labelledby="mn-ready" id="today-list">
+        <div className="mn-head"><h2 id="mn-ready">{t('morning.ready')} <span className="mn-count num">{decisions.length}</span></h2>
+          <span className="mn-note">{t('morning.readyNote')}</span></div>
+        <Decisions items={decisions} />
+        {mine.length ? (
+          <button type="button" className="btn ghost small mn-detail" aria-expanded={detail} aria-controls="today-detail" onClick={() => setDetail((open) => !open)}>
+            {detail ? t('morning.detailHide') : t('morning.detailShow', { n: mine.length })}
           </button>
-          <KpiTile label={t('today.projectedMargin')} value={f.projectedMarginPct === null ? '—' : `${f.projectedMarginPct} %`}
-            tone={f.projectedMarginPct !== null && f.projectedMarginPct < 10 ? 'bad' : undefined}
-            sub={t('today.currentMargin', { pct: f.marginPct ?? 0 })} />
-          <KpiTile icon={HardHat} label={t('crew.tile')} value={data.crew.workers} sub={t('crew.tileSub', { sites: data.crew.sites })} onClick={() => { window.location.href = '/app/crew'; }} />
-        </div>
-      ) : null}
+        ) : null}
+        {detail ? <ToHandle data={data} id="today-detail" /> : null}
+      </section>
+      {data.finance ? <MoneyBlock data={data} /> : null}
+      <SitesBlock data={data} alerts={mine} />
       <div className="grid-main">
-        <ToHandle data={data} />
-        <div className="stack loose">
-          {cash.length ? (
+        <Photos data={data} />
+        <Clients data={data} />
+      </div>
+    </>
+  );
+}
+
+/** Question 2: the money — four figures in one register, then where it comes from over 6 months. */
+function MoneyBlock({ data }: { data: Data }) {
+  const { t, locale } = useI18n();
+  const f = data.finance!;
+  const currency = data.settings.currencyCode;
+  const short = (minor: number) => formatMoneyShort(locale, minor, currency);
+  const money = (minor: number) => formatMoney(locale, minor, currency);
+  const overdue = data.alerts.filter((alert) => alert.kind === 'invoice_overdue');
+  const oldest = overdue.reduce<number | null>((max, alert) => Math.max(max ?? 0, Number(alert.params.days) || 0), null);
+  const overduePct = f.receivableMinor > 0 ? Math.round((f.overdueMinor / f.receivableMinor) * 100) : 0;
+  const history = data.insights.cash;
+  const monthLabel = (month: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short' }).format(new Date(`${month}-15T12:00:00`));
+  const cumulative = (values: number[]) => values.reduce<number[]>((acc, value) => [...acc, (acc.at(-1) ?? 0) + value], []);
+  const collected = cumulative(history.map((item) => item.collected));
+  const invoiced = cumulative(history.map((item) => item.invoiced));
+  const cash = data.cash;
+  const week = cash ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${cash.lowest.weekFrom}T12:00:00`)) : '';
+  return (
+    <section className="mn-section" aria-labelledby="mn-money">
+      <div className="mn-head"><h2 id="mn-money">{t('morning.money')}</h2>
+        <Link to="/app/finance" className="btn ghost small mn-all">{t('morning.seeFinance')}</Link></div>
+      <div className="mn-register mn-money" aria-label={t('morning.money')}>
+        {cash ? (
+          <a href="/app/finance?tab=cash">
+            <span className="r-l">{t('cash.in', { n: 30 })}</span>
+            <span className="r-v num">{short(cash.d30)}<Sparkline values={cash.weeks} color="var(--data-1)" width={88} height={26} /></span>
+            <span className={`r-c${cash.lowest.balanceMinor < 0 ? ' is-bad' : ''}`}>{cash.lowest.balanceMinor < 0 ? t('cash.lowestShort', { amount: short(cash.lowest.balanceMinor) }) : t('today.lowPoint', { amount: short(cash.lowest.balanceMinor), week })}</span>
+          </a>
+        ) : null}
+        <a href="/app/finance">
+          <span className="r-l">{t('dashboard.receivable')}</span>
+          <span className="r-v num">{short(f.receivableMinor)}</span>
+          <span className="k-split" aria-hidden="true"><i style={{ width: `${100 - overduePct}%` }} /><i className="bad" style={{ width: `${overduePct}%` }} /></span>
+          <span className="r-c">{f.overdueMinor
+            ? <><span className="is-bad">{t('today.overdueShort', { amount: short(f.overdueMinor) })}</span>{` · ${t(f.overdueCount === 1 ? 'morning.invoiceOne' : 'morning.invoices', { n: f.overdueCount })}`}{oldest ? `, ${t('morning.oldest', { days: oldest })}` : ''}</>
+            : t('morning.nothingLate')}{f.dueSoonMinor ? <><br />{t('today.dueSoonShort', { amount: short(f.dueSoonMinor) })}</> : null}</span>
+        </a>
+        <a href="/app/finance?tab=payments">
+          <span className="r-l">{t('morning.collectedWeek')}</span>
+          <span className="r-v num">{short(f.collectedWeekMinor)}</span>
+          <span className="r-c">{t('morning.last7')}</span>
+        </a>
+        <a href="/app/indicators">
+          <span className="r-l">{t('today.projectedMargin')}</span>
+          <span className={`r-v num${f.projectedMarginPct !== null && f.projectedMarginPct < 10 ? ' is-bad' : ''}`}>{f.projectedMarginPct === null ? '—' : `${f.projectedMarginPct} %`}</span>
+          <span className="r-c">{t('today.currentMargin', { pct: f.marginPct ?? 0 })}</span>
+        </a>
+      </div>
+      {history.length || data.insights.risk.length ? (
+        <div className="grid-main">
+          {history.length ? (
             <Panel title={t('today.cashTitle')} sub={t('today.cashSub', { amount: money(collected.at(-1) ?? 0) })}>
-              <AreaChart labels={cash.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')}
-                format={money} gap partial names={{ main: t('today.collected'), compare: t('today.invoiced'), gap: t('today.gapToCollect') }} height={200} />
+              <AreaChart labels={history.map((item) => monthLabel(item.month))} main={collected} compare={invoiced} locale={locale} label={t('today.cashTitle')}
+                format={money} gap partial names={{ main: t('today.collected'), compare: t('today.invoiced'), gap: t('today.gapToCollect') }} height={180} />
               <Legend items={[{ label: t('today.collected'), color: 'var(--data-1)' }, { label: t('today.invoiced'), color: 'var(--ink-faint)', dashed: true }, { label: t('today.gapToCollect'), color: 'color-mix(in srgb, var(--bad) 30%, transparent)' }]} />
             </Panel>
-          ) : null}
+          ) : <span />}
           {data.insights.risk.length ? (
             <Panel title={t('today.risk')} sub={t('today.riskSub')}>
               <div className="risk-list">
@@ -296,22 +309,112 @@ function Manager({ data }: { data: Data }) {
                   <div key={client.clientId} className="risk-row">
                     <span className="trunc">{client.clientName}</span>
                     <Progress value={client.score} tone={client.score >= 60 ? 'bad' : client.score >= 30 ? 'warn' : 'ok'} label={false} />
-                    <b className={`num ${client.score >= 60 ? 'bad-text' : client.score >= 30 ? 'warn-text' : 'ok-text'}`}>{client.score}</b>
+                    <b className={`num ${client.score >= 60 ? 'bad-text' : client.score >= 30 ? 'warn-text' : ''}`}>{client.score}</b>
                   </div>
                 ))}
               </div>
             </Panel>
           ) : null}
         </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Each site's state by the one rule (decision 0007), for the village, the map and the list alike. */
+function groupsOf(data: Data, alerts: Data['alerts']) {
+  const waiting = waitingBySite(alerts);
+  return new Map(data.insights.sites.map((site) => [site.id, siteGroup(site, site.status === 'pending' ? null : site.plannedPct, waiting.get(site.id))] as const));
+}
+
+type SitesView = 'buildings' | 'map' | 'photos';
+const VIEW_KEY = 'struo.today.sitesView';
+
+/** Question 3: the sites — one block, three views of the same sites, one state rule for all. */
+function SitesBlock({ data, alerts }: { data: Data; alerts: Data['alerts'] }) {
+  const { t } = useI18n();
+  const [view, setView] = useState<SitesView>('buildings');
+  // The last view chosen on this device, read after hydration (the server always draws the buildings).
+  useEffect(() => {
+    const saved = window.localStorage.getItem(VIEW_KEY);
+    if (saved === 'map' || saved === 'photos') setView(saved);
+  }, []);
+  const choose = (next: SitesView) => { setView(next); try { window.localStorage.setItem(VIEW_KEY, next); } catch { /* private mode */ } };
+  const waiting = waitingBySite(alerts);
+  const groups = groupsOf(data, alerts);
+  const open = data.insights.sites.filter((site) => site.status !== 'done');
+  const rank: Record<string, number> = { block: 0, watch: 1, ok: 2, done: 3 };
+  const sites = [...open].sort((a, b) => rank[groups.get(a.id)!]! - rank[groups.get(b.id)!]!
+    || ((a.progressPct - (a.plannedPct ?? a.progressPct)) - (b.progressPct - (b.plannedPct ?? b.progressPct))));
+  const expired = data.alerts.filter((alert) => alert.kind === 'document_expired');
+  const reports = data.operations.reportsToReview;
+  return (
+    <section className="mn-section" aria-labelledby="mn-sites">
+      <div className="mn-head">
+        <h2 id="mn-sites">{t('morning.sites')} <span className="mn-count num">{open.length}</span></h2>
+        <Seg label={t('morning.sitesView')} value={view} onChange={choose}
+          items={[{ value: 'buildings', label: t('morning.viewBuildings') }, { value: 'map', label: t('morning.viewMap') }, { value: 'photos', label: t('morning.viewPhotos') }]} />
+        <Link to="/app/projects" className="btn ghost small mn-all">{t('ui.seeAll')}</Link>
       </div>
-      <SiteCards data={data} />
-      <div className="grid-main">
-        <Photos data={data} />
-        <Clients data={data} />
-      </div>
-      <SitesMap sites={data.insights.sites} />
-      <AskCard initial={ask} />
-    </>
+      <p className="mn-facts">
+        <a href="/app/field">{reports ? <b className="num">{t(reports === 1 ? 'morning.factReportOne' : 'morning.factReports', { n: reports })}</b> : t('morning.factNoReport')}</a>
+        <span aria-hidden="true">·</span>
+        <a href="/app/documents">{expired.length
+          ? <><b className={`num${expired.length ? ' is-bad' : ''}`}>{expired.length} {t(expired.length === 1 ? 'morning.expiredDocOne' : 'morning.expiredDocs')}</b>{` (${String(expired[0]!.params.title ?? '')}${expired[0]!.params.project ? `, ${String(expired[0]!.params.project)}` : ''})`}</>
+          : t('morning.allValid')}</a>
+        <span aria-hidden="true">·</span>
+        <a href="/app/crew">{t('morning.factCrew', { workers: data.crew.workers, sites: data.crew.sites })}</a>
+      </p>
+      {!sites.length ? <EmptyState icon={FolderKanban} title={t('app.empty')} /> : view === 'map' ? (
+        <SitesMap sites={data.insights.sites} groups={groups} embedded />
+      ) : view === 'photos' ? (
+        <SitePhotos sites={sites} />
+      ) : (
+        <>
+          <BuildingKey />
+          <Village doneCount={data.insights.sites.length - open.length} sites={sites.map((site) => {
+            const alert = waiting.get(site.id);
+            return {
+              id: site.id, code: site.code, name: site.name, status: site.status, health: site.health, group: groups.get(site.id)!,
+              progressPct: site.progressPct, plannedPct: site.status === 'pending' ? null : site.plannedPct,
+              collectedPct: data.role === 'engineer' ? null : site.collectedPct ?? null,
+              waiting: alert ? t(`morning.pill.${alert.kind}` as MessageKey) : null,
+            };
+          })} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The photo view of the sites: the latest photo of each, real progress against the planned share of time. */
+function SitePhotos({ sites }: { sites: Data['insights']['sites'] }) {
+  const { t } = useI18n();
+  return (
+    <div className="ts-cards">
+      {sites.map((site) => {
+        const planned = site.status === 'pending' ? null : site.plannedPct;
+        const delta = planned === null ? null : site.progressPct - planned;
+        const late = delta !== null && delta <= -3;
+        return (
+          <Link key={site.id} to="/app/projects/$projectId" params={{ projectId: site.id }} className="ts-card">
+            <span className="sc-photo">
+              {site.coverId ? <img src={`/api/files/photo/${site.coverId}`} alt="" loading="lazy" /> : <FolderKanban size={22} />}
+              <StatusChip shape={SITE_SHAPE[site.status] ?? 'todo'} label={t(`status.${site.status}` as MessageKey)} />
+            </span>
+            <span className="sc-name"><span className="sc-code">{site.code}</span> <b className="trunc">{site.name}</b></span>
+            <span className="sc-bar" aria-hidden="true">
+              <i className={late ? 'late' : ''} style={{ width: `${site.progressPct}%` }} />
+              {planned !== null && planned > 0 && planned < 100 ? <em style={{ left: `${planned}%` }} /> : null}
+            </span>
+            <span className="sc-foot">
+              <span><b className="num">{site.progressPct} %</b>{planned !== null ? ` · ${t('today.planned', { pct: planned })}` : ''}</span>
+              {delta !== null ? <span className={late ? 'warn-text' : ''}>{delta > 0 ? '+' : ''}{delta} pts</span> : null}
+            </span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -333,7 +436,7 @@ function Engineer({ data }: { data: Data }) {
         <KpiTile icon={HardHat} label={t('crew.tile')} value={data.crew.workers} sub={t('crew.tileSub', { sites: data.crew.sites })} onClick={() => { window.location.href = '/app/crew'; }} />
       </div>
       <MaterialRequests canHandle showSite />
-      <SitesMap sites={data.insights.sites} />
+      <SitesMap sites={data.insights.sites} groups={groupsOf(data, alertsFor(data.alerts, data.role))} />
       <Weather data={data} />
       <div className="grid-main">
         <Panel title={t('today.phases')} flush>

@@ -230,7 +230,7 @@ export const fr = {
     compliance: 'Conformité documentaire',
     reportsWeek: 'Rapports terrain (7 j)',
     photosWeek: 'Photos (7 j)',
-    openIncidents: 'Imprévus ouverts',
+    openIncidents: 'Imprévus non résolus',
     projectsHealth: 'Santé des chantiers',
     activity: 'Activité récente',
     trialEnds: 'Essai gratuit jusqu’au {date}.',

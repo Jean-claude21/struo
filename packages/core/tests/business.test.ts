@@ -6,7 +6,7 @@ import {
   portalValidateMilestone, portalView, receivablesAging, recordPayment, revokeApiKey, revokePortalLink, reviewReport,
   submitReport, financeSummary, operationsSummary, recentActivity, listProjects, listMilestones, gantt, listExpenses,
   marginByProject, complianceByProject, listReports, listIncidents, listPayments, listClients, getSettings, getSubscription,
-  getConfiguration, listMembers, fieldSnapshot, listApiKeys, listPortalLinks, listMessages, reportAudioLocation, setReportTranscript, grantMcpCompany, actorFromMcpGrant, revokeMcpConnection, listMcpConnections,
+  getConfiguration, listMembers, fieldSnapshot, listApiKeys, listPortalLinks, listMessages, reportAudioLocation, setReportTranscript, markReportReading, setReportReading, reportReadingContext, grantMcpCompany, actorFromMcpGrant, revokeMcpConnection, listMcpConnections,
   startSubscriptionPayment, settleSubscriptionPayment, listSubscriptionPayments, accountingExport, companyExport, eraseCompany, toMinor, type Actor,
 } from '../src/index.ts';
 import { addMember, createTestCompany, setupDatabase, today, type TestDb } from './helpers.ts';
@@ -154,7 +154,7 @@ describe('CSV import (spec 003)', () => {
   it('imports a spreadsheet export, creating types and clients, and reports refused lines', async () => {
     const csv = [
       'N°;Nom;Type;Client;Statut;Budget;Début;Fin;Lieu',
-      'X001;Villa test;Résidentiel;M. Exemple;En cours;45 000 000;01/02/2026;31/10/2026;Lomé',
+      'X001;Villa test;Résidentiel;M. Exemple;En cours;45 000 000;01/02/2026;31/10/2026;Ville test',
       'X002;Entrepôt test;Commercial;Société Exemple;Achevé;12500000;2025-01-10;2025-09-30;Port',
       ';;;;;;;;',
       'X001;Doublon;;;;;;;',
@@ -200,6 +200,43 @@ describe('voice notes (spec 015)', () => {
     // Another company cannot reach the note.
     const other = await createTestCompany(db, 'Autre entreprise');
     expect(await reportAudioLocation(db.app, other, id)).toBeNull();
+  });
+});
+
+describe('photo reading (spec 094)', () => {
+  it('keeps what Struo read on the photos, as words that never move a figure', async () => {
+    const { id: projectId } = await createProject(db.app, owner, { name: 'Chantier lu', status: 'active' });
+    const id = randomUUID();
+    const photoId = randomUUID();
+    await submitReport(db.app, owner, {
+      id, projectId, takenAt: new Date().toISOString(), note: 'Murs de l’étage montés',
+      photos: [{ id: photoId, storageKey: `org/${owner.orgId}/photos/${photoId}`, mediaType: 'image/jpeg', sizeBytes: 1000, takenAt: new Date().toISOString() }],
+    });
+    let [report] = await listReports(db.app, owner, { projectId });
+    expect(report).toMatchObject({ aiReadingStatus: 'none', aiReading: null });
+    const job = { ...owner, door: 'job' as const };
+    await markReportReading(db.app, job, id);
+    expect(await reportReadingContext(db.app, job, id)).toMatchObject({ phase: null, to: null, note: 'Murs de l’étage montés' });
+    await setReportReading(db.app, job, id, { status: 'done', model: 'test-model', reading: { seen: 'Les murs de l’étage sont montés.', notSeen: 'La toiture n’est pas visible.', supports: 'partly' } });
+    [report] = await listReports(db.app, owner, { projectId });
+    expect(report).toMatchObject({ aiReadingStatus: 'done', aiReading: { seen: 'Les murs de l’étage sont montés.', notSeen: 'La toiture n’est pas visible.', supports: 'partly', model: 'test-model' } });
+    expect(report!.status).toBe('submitted');
+    // Another company can neither read nor write the reading.
+    const other = await createTestCompany(db, 'Lecteur étranger');
+    await setReportReading(db.app, { ...other, door: 'job' }, id, { status: 'failed' });
+    [report] = await listReports(db.app, owner, { projectId });
+    expect(report!.aiReadingStatus).toBe('done');
+    expect(await reportReadingContext(db.app, { ...other, door: 'job' }, id)).toBeNull();
+  });
+
+  it('gives the site lead the latest report of each site and what the office did with it', async () => {
+    const { id: projectId } = await createProject(db.app, owner, { name: 'Chantier du jour', status: 'active' });
+    const before = (await fieldSnapshot(db.app, owner)).projects.find((project) => project.id === projectId);
+    expect(before?.lastReport).toBeNull();
+    const id = randomUUID();
+    await submitReport(db.app, owner, { id, projectId, takenAt: new Date().toISOString(), note: 'Agglos montés' });
+    const after = (await fieldSnapshot(db.app, owner)).projects.find((project) => project.id === projectId);
+    expect(after?.lastReport).toMatchObject({ status: 'submitted', reviewNote: null });
   });
 });
 

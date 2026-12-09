@@ -42,7 +42,7 @@ export async function companyKpis(db: Db, actor: Actor, period: KpiPeriod) {
     const field = (await tx.query(
       `select
          (select count(*) from site_report where org_id = $1 and taken_at::date between $2 and $3)::int as reports,
-         (select count(*) from site_report where org_id = $1 and status = 'pending')::int as "toReview",
+         (select count(*) from site_report where org_id = $1 and status = 'submitted')::int as "toReview",
          (select count(*) from site_report where org_id = $1 and status = 'rejected' and taken_at::date between $2 and $3)::int as rejected,
          (select round(avg(extract(epoch from (reviewed_at - created_at)) / 3600)) from site_report where org_id = $1 and reviewed_at is not null and taken_at::date between $2 and $3) as "reviewHours",
          (select count(*) from report_photo ph join site_report r on r.id = ph.report_id where r.org_id = $1 and r.taken_at::date between $2 and $3)::int as photos,
