@@ -536,6 +536,11 @@ export const uxEn: typeof uxFr = {
     totalPaid: 'Total collected',
   },
   plan: {
+    headLate: '{n} milestones late.',
+    headLateOne: 'One milestone late.',
+    headNoLate: 'No milestone late.',
+    headWorst: 'Latest: {site} “{name}”, +{n} d.',
+    headNext: 'Next milestone: {site} “{name}”, on {date}.',
     waitsForHint: "Ctrl or Shift to pick several, from any site",
     lagDays: "Minimum gap after (days)",
     phaseLate: "planned end passed",
@@ -578,6 +583,13 @@ export const uxEn: typeof uxFr = {
     dependsOn: 'An arrow links a milestone to the ones it waits for; dashed red when the order is broken.',
   },
   docs: {
+    headExpired: '{n} documents expired:',
+    headExpiredOne: 'One document expired:',
+    headToFix: '{n} to fix:',
+    headToFixOne: 'One to fix:',
+    headSoon: '{n} expire within 30 days, the first in {d} d.',
+    headSoonOne: 'One expires within 30 days, in {d} d.',
+    headAllGood: 'Every required document is in order.',
     subtitle: 'Each site’s compliance and every company file, in one place.',
     complianceTab: 'Compliance',
     libraryTab: 'Library',
@@ -1192,6 +1204,10 @@ export const uxEn: typeof uxFr = {
   cli: {
     overdue: '{amount} overdue, up to {days} d',
     gap: 'Progress {n} points ahead of payments',
+    headOwe: '{n} clients still owe you money.',
+    headOweOne: 'One client still owes you money.',
+    headNone: 'No client owes you money.',
+    headRisk: 'Most at risk: {name}, {amount} overdue, up to {days} d.',
   },
   set2: {
     roles: 'Roles and rights',

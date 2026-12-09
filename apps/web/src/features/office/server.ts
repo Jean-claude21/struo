@@ -168,8 +168,15 @@ export const getClients = createServerFn({ method: 'GET' }).handler(() =>
       canFinance ? core.listInvoices(db, actor) : Promise.resolve([]),
       core.getSettings(db, actor),
     ]);
+    // What each client still owes, summed here on the server (never in the browser).
+    const clientOf = new Map(projects.map((project) => [project.id, project.clientId]));
+    const balances: Record<string, number> = {};
+    for (const invoice of invoices) {
+      const clientId = clientOf.get(invoice.projectId);
+      if (clientId && invoice.status === 'issued' && invoice.balanceMinor > 0) balances[clientId] = (balances[clientId] ?? 0) + invoice.balanceMinor;
+    }
     return {
-      role: actor.role, clients, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
+      role: actor.role, canFinance, clients, balances, currency: settings.currencyCode, home: settings.countryCode, risk: insights?.risk ?? [],
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name, clientId: project.clientId, status: project.status, progressPct: project.progressPct })),
       invoices: invoices.filter((invoice) => invoice.status === 'issued' && invoice.balanceMinor > 0)
         .map((invoice) => ({ id: invoice.id, number: invoice.number, projectId: invoice.projectId, balanceMinor: invoice.balanceMinor, overdueDays: invoice.overdueDays })),

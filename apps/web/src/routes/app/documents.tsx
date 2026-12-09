@@ -47,6 +47,7 @@ function Documents() {
   const expired = data.documents.filter((doc) => doc.status === 'expired');
   const toFix = data.documents.filter((doc) => doc.status === 'to_fix');
   const types = data.docTypes;
+  const docList = (docs: typeof expired) => docs.slice(0, 3).map((doc) => `${doc.projectCode} ${doc.title}`).join(', ') + (docs.length > 3 ? '…' : '');
   const sites = data.compliance;
 
   const files: FileItem[] = data.files.map((file) => ({
@@ -72,6 +73,12 @@ function Documents() {
       <PageHeader title={t('documents.title')} text={t('docs.subtitle')}>
         {canWrite && data.projects.length ? <DocumentDialog projects={data.projects} docTypes={data.docTypes} /> : null}
       </PageHeader>
+      <p className="mn-phrase">
+        {expired.length ? <><b className="is-hot">{t(expired.length === 1 ? 'docs.headExpiredOne' : 'docs.headExpired', { n: expired.length })}</b> {docList(expired)}. </> : null}
+        {toFix.length ? <><b>{t(toFix.length === 1 ? 'docs.headToFixOne' : 'docs.headToFix', { n: toFix.length })}</b> {docList(toFix)}. </> : null}
+        {soon.length ? t(soon.length === 1 ? 'docs.headSoonOne' : 'docs.headSoon', { n: soon.length, d: Math.min(...soon.map((doc) => doc.daysLeft ?? 0)) }) : null}
+        {!expired.length && !toFix.length && !soon.length ? <b>{t('docs.headAllGood')}</b> : null}
+      </p>
       <div className="grid kpis">
         <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${required ? Math.round((valid / required) * 100) : 0} %`} sub={`${valid} / ${required}`} tone="brand" />
         <KpiTile icon={CalendarClock} label={t('docs.expiringSoon')} value={soon.length} subTone={soon.length ? 'warn' : undefined} sub={t('docs.reminders')} />

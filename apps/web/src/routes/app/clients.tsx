@@ -85,10 +85,7 @@ function Clients() {
   const view = useViewState('clients', { mode: 'table', sort: { key: 'risk', dir: -1 } });
   const money = (minor: number) => formatMoney(locale, minor, data.currency);
   const riskOf = (id: string) => data.risk.find((item) => item.clientId === id) ?? null;
-  const balanceOf = (id: string) => {
-    const sites = data.projects.filter((project) => project.clientId === id).map((project) => project.id);
-    return data.invoices.filter((invoice) => sites.includes(invoice.projectId)).reduce((sum, invoice) => sum + invoice.balanceMinor, 0);
-  };
+  const balanceOf = (id: string) => data.balances[id] ?? 0;
   type Row = ClientRow;
   const fields: FieldDef<Row>[] = [
     { key: 'name', label: t('clientInvite.contactName'), type: 'text', get: (row) => row.name },
@@ -101,13 +98,16 @@ function Clients() {
   const tone = (score: number) => (score >= 60 ? 'bad' : score >= 30 ? 'warn' : 'ok');
   const columns: Column<Row>[] = [
     { key: 'name', label: t('clientInvite.contactName'), width: 260, cell: (row) => <ClientCell name={row.name} kind={row.kind} country={row.country} home={data.home} /> },
-    { key: 'kind', label: t('clients.kind'), width: 150, cell: (row) => t(`clients.kinds.${row.kind}`) },
-    { key: 'phone', label: t('app.phone'), width: 160, cell: (row) => row.phone ?? '—' },
-    { key: 'email', label: t('app.email'), width: 220, cell: (row) => row.email ?? '—' },
-    { key: 'projects', label: t('clients.projects'), width: 90, align: 'right', cell: (row) => row.projects },
+    { key: 'kind', label: t('clients.kind'), width: 130, cell: (row) => t(`clients.kinds.${row.kind}`) },
+    { key: 'phone', label: t('app.phone'), width: 140, cell: (row) => row.phone ?? '—' },
+    { key: 'email', label: t('app.email'), width: 200, cell: (row) => row.email ?? '—' },
+    { key: 'projects', label: t('clients.projects'), width: 80, align: 'right', cell: (row) => row.projects },
     { key: 'balance', label: t('fin.balance'), width: 150, align: 'right', cell: (row) => (balanceOf(row.id) ? <b>{money(balanceOf(row.id))}</b> : '—') },
-    { key: 'risk', label: t('today.risk'), width: 170, cell: (row) => { const risk = riskOf(row.id); return risk ? <span className="row nowrap tight"><Progress value={risk.score} tone={tone(risk.score)} label={false} /><b className="num" style={{ width: 30 }}>{risk.score}</b></span> : '—'; } },
+    { key: 'risk', label: t('today.risk'), width: 140, cell: (row) => { const risk = riskOf(row.id); return risk ? <span className="cli-risk"><Progress value={risk.score} tone={tone(risk.score)} label={false} /><b className="num">{risk.score}</b></span> : '—'; } },
   ];
+  const owing = Object.keys(data.balances).length;
+  // The risk list comes sorted by score from the server: the first with money overdue is the one to call.
+  const worst = data.risk.find((item) => item.overdueMinor > 0) ?? null;
   const current = data.clients.find((client) => client.id === openId) ?? null;
   const risk = current ? riskOf(current.id) : null;
   const sites = current ? data.projects.filter((project) => project.clientId === current.id) : [];
@@ -117,6 +117,12 @@ function Clients() {
       <PageHeader title={t('clients.title')} text={t('views.count', { n: data.clients.length })}>
         {canWrite ? <DialogButton label={t('clients.new')} title={t('clients.new')}>{(close) => <ClientForm onDone={close} onCancel={close} />}</DialogButton> : null}
       </PageHeader>
+      {data.canFinance ? (
+        <p className="mn-phrase">
+          <b>{owing ? t(owing === 1 ? 'cli.headOweOne' : 'cli.headOwe', { n: owing }) : t('cli.headNone')}</b>
+          {worst ? <> {t('cli.headRisk', { name: worst.clientName, amount: money(worst.overdueMinor), days: worst.maxOverdueDays })}</> : null}
+        </p>
+      ) : null}
       <div>
         <ViewToolbar rows={data.clients} fields={fields} state={view.state} update={view.update} columns saved={view.saved} onSave={view.saveView} onRemoveSaved={view.removeView} onRenameSaved={view.renameView} />
         <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id} onRowClick={(row) => { setEditing(false); setOpenId(row.id); }}

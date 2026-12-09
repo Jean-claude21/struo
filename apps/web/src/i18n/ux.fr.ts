@@ -535,6 +535,11 @@ export const uxFr = {
     totalPaid: 'Total encaissé',
   },
   plan: {
+    headLate: '{n} jalons en retard.',
+    headLateOne: 'Un jalon en retard.',
+    headNoLate: 'Aucun jalon en retard.',
+    headWorst: 'Le plus en retard : {site} « {name} », +{n} j.',
+    headNext: 'Prochain jalon : {site} « {name} », le {date}.',
     waitsForHint: "Ctrl ou Maj pour en choisir plusieurs, de n’importe quel chantier",
     lagDays: "Délai minimum après (jours)",
     phaseLate: "fin prévue dépassée",
@@ -577,6 +582,13 @@ export const uxFr = {
     cascadeHint: 'Décaler ce jalon repousse automatiquement ceux qui l’attendent.',
   },
   docs: {
+    headExpired: '{n} documents expirés :',
+    headExpiredOne: 'Un document expiré :',
+    headToFix: '{n} à régulariser :',
+    headToFixOne: 'Un à régulariser :',
+    headSoon: '{n} expirent sous 30 jours, le premier dans {d} j.',
+    headSoonOne: 'Un expire sous 30 jours, dans {d} j.',
+    headAllGood: 'Tous les documents demandés sont en règle.',
     subtitle: 'La conformité de chaque chantier et tous les fichiers de l’entreprise, au même endroit.',
     complianceTab: 'Conformité',
     libraryTab: 'Bibliothèque',
@@ -1191,6 +1203,10 @@ export const uxFr = {
   cli: {
     overdue: '{amount} en retard, jusqu’à {days} j',
     gap: 'Avancement en avance de {n} points sur les paiements',
+    headOwe: '{n} clients vous doivent encore de l’argent.',
+    headOweOne: 'Un client vous doit encore de l’argent.',
+    headNone: 'Aucun client ne vous doit d’argent.',
+    headRisk: 'Le plus à risque : {name}, {amount} en retard, jusqu’à {days} j.',
   },
   set2: {
     roles: 'Rôles et droits',
