@@ -32,7 +32,9 @@ const BLOCKING = new Set<Alert['kind']>(['incident_open', 'document_expired']);
  */
 export function siteGroup(site: { status: string; health: string; progressPct: number }, planned: number | null, alert: Alert | undefined): SiteGroup {
   if (site.status === 'done') return 'done';
-  if (site.status === 'suspended' || site.health === 'critical' || (alert?.severity === 'critical' && BLOCKING.has(alert.kind))) return 'block';
+  // `health` measures money (overdue balance), and money never blocks a site: it puts it under watch.
+  if (site.status === 'suspended' || (alert?.severity === 'critical' && BLOCKING.has(alert.kind))) return 'block';
+  if (site.health === 'critical') return 'watch';
   if ((planned !== null && site.progressPct < planned - 3) || alert) return 'watch';
   return 'ok';
 }

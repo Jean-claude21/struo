@@ -92,10 +92,16 @@ export async function submitChecklist(db: Db, actor: Actor, input: unknown): Pro
     const quality = data.templateId
       ? (await tx.query<{ mode: string }>('select mode from checklist_template where id = $1 and org_id = $2', [data.templateId, actor.orgId])).rows[0]?.mode !== 'daily'
       : false;
-    if (created && missed.length && quality) {
+    // Said as what happened: these points were not ticked (the labels themselves read as good news).
+    const description = `Checklist « ${data.name} », points non cochés : ${missed.map((item) => item.label).join(' ; ')}`.slice(0, 2000);
+    // Spec 095: the same points still not ticked on the same site are the same non-conformity — while
+    // it is unresolved, a new run adds no second incident nor a second task (the run stays on record).
+    const already = created && missed.length && quality
+      ? (await tx.query('select 1 from incident where org_id = $1 and project_id = $2 and description = $3 and status <> $4 limit 1',
+        [actor.orgId, data.projectId, description, 'resolved'])).rowCount
+      : 0;
+    if (created && missed.length && quality && !already) {
       const incidentId = randomUUID();
-      // Said as what happened: these points were not ticked (the labels themselves read as good news).
-      const description = `Checklist « ${data.name} », points non cochés : ${missed.map((item) => item.label).join(' ; ')}`.slice(0, 2000);
       await tx.query(
         `insert into incident (id, org_id, project_id, kind, priority, description, created_by) values ($1, $2, $3, 'defect', 'important', $4, $5)`,
         [incidentId, actor.orgId, data.projectId, description, actor.userId]);

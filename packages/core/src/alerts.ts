@@ -63,7 +63,7 @@ export async function operationsSummary(db: Db, actor: Actor) {
            where ds.org_id = $1 and p.archived_at is null and p.status <> 'done') as "compliancePct",
          (select count(*)::int from site_report where org_id = $1 and taken_at > now() - interval '7 days') as "reportsWeek",
          (select count(*)::int from report_photo where org_id = $1 and taken_at > now() - interval '7 days') as "photosWeek",
-         (select count(*)::int from incident where org_id = $1 and status = 'open') as "openIncidents",
+         (select count(*)::int from incident where org_id = $1 and status <> 'resolved') as "openIncidents", -- spec 095: one definition, « not resolved »
          (select count(*)::int from site_report where org_id = $1 and status = 'submitted') as "reportsToReview"`,
       [actor.orgId],
     );

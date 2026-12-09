@@ -195,7 +195,7 @@ function Planning() {
         <KpiTile icon={Diamond} label={t('views.milestones')} value={`${reached} / ${allMs.length}`} sub={`${allMs.length ? Math.round((reached / allMs.length) * 100) : 0} %`} />
         <KpiTile icon={TriangleAlert} label={t('planning.late')} value={late.length} tone={late.length ? 'bad' : undefined}
           sub={late.length ? `${t('plan.gap')} max +${Math.max(...late.map((milestone) => milestone.delayDays))} j` : t('plan.onTime')} subTone={late.length ? 'bad' : 'ok'} />
-        <KpiTile icon={CircleCheck} label={t('plan.onTime')} value={`${reached ? Math.round((onTime / reached) * 100) : 0} %`} sub={`${onTime} / ${reached}`} />
+        <KpiTile icon={CircleCheck} label={t('plan.onTimeShare')} value={`${reached ? Math.round((onTime / reached) * 100) : 0} %`} sub={t('plan.onTimeSince', { n: onTime, total: reached })} />
       </div>
       <div className="row">
         <Seg label={t('planning.title')} value={mode} onChange={setMode} items={[
