@@ -6,6 +6,7 @@ import { DemoBar } from '@/components/DemoBar.tsx';
 import { ToastProvider } from '@/components/kit.tsx';
 import { getShell } from '@/features/shell/server.ts';
 import { THEME_BOOT } from '@/lib/theme.ts';
+import { INSTALL_BOOT } from '@/components/InstallPrompt.tsx';
 import { initBrowserMonitoring } from '@/lib/monitor.ts';
 import { I18nProvider, translate } from '@/i18n/index.tsx';
 import appCss from '@/styles.css?url';
@@ -48,6 +49,7 @@ function Shell({ children }: { children: ReactNode }) {
     <html lang={locale}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_BOOT }} />
         <HeadContent />
         {data?.monitoring?.umami ? (
           // Audience analytics without cookies (spec 041): public pages only, by path, and named clicks (spec 055).

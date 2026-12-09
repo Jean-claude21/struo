@@ -1627,4 +1627,14 @@ export const uxEn: typeof uxFr = {
       errUnavailable: "The demo is unavailable for a moment. Try again in a minute.",
     },
   },
+  install: {
+    title: 'Install Struo on this device',
+    text: 'Struo will open from its icon, like an app.',
+    textField: 'Struo will open from its icon, like an app, even without network.',
+    textPortal: 'Find your project from an icon on your phone.',
+    ios: 'On iPhone or iPad: tap Share, then “Add to Home Screen”.',
+    menu: 'Open your browser menu, then choose “Install”, “Add to Home screen” or “Add to Dock”.',
+    action: 'Install',
+    later: 'Later',
+  },
 };
