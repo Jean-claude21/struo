@@ -70,6 +70,10 @@ describe('client report (spec 049)', () => {
     expect(await portalClientReport(db.owner, token, id)).toBeNull();
     await expect(updateClientReportDraft(db.app, lead, id, { note: 'x' })).rejects.toThrow();
     await sendClientReportDraft(db.app, owner, id, 'client@example.test');
+    // The sending date travels as text, as its type says (a Date broke the office page).
+    const sentDraft = await clientReportDraft(db.app, owner, id);
+    expect(sentDraft.sentAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u);
+    expect((await listClientReports(db.app, owner, projectId)).find((row) => row.id === id)?.sentAt).toMatch(/^\d{4}-\d{2}-\d{2}T/u);
     await expect(updateClientReportDraft(db.app, owner, id, { note: 'trop tard' })).rejects.toMatchObject({ code: 'report_sent' });
     // Frozen: a photo validated after the sending does not appear in what the client sees.
     const later = { ...report, id: randomUUID(), photos: [{ id: randomUUID(), storageKey: `org/${owner.orgId}/later.jpg`, mediaType: 'image/jpeg', sizeBytes: 1000, takenAt: new Date().toISOString() }] };

@@ -113,7 +113,7 @@ function ReportEditor({ id, tab, onChanged, onDeleted }: { id: string; tab: Tab 
     if (!window.confirm(t('reportDraft.removeConfirm'))) return;
     void run('remove', async () => { await deleteClientReport({ data: { id } }); await onDeleted(); });
   };
-  const title = sent ? t('reportDraft.sentTitle', { date: draft.sentAt ? day(draft.sentAt.slice(0, 10)) : '' }) : t('reportDraft.editTitle', { from: day(draft.report.period.from), to: day(draft.report.period.to) });
+  const title = sent ? t('reportDraft.sentTitle', { date: draft.sentAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(draft.sentAt)) : '' }) : t('reportDraft.editTitle', { from: day(draft.report.period.from), to: day(draft.report.period.to) });
   return (
     <Panel title={title} sub={sent ? t('reportDraft.frozen') : (tab?.ai ? t('reportDraft.aiOn') : t('reportDraft.aiOff'))}
       actions={sent ? null : <Seg label={title} value={view} onChange={setView} items={[{ value: 'write', label: t('reportDraft.write') }, { value: 'preview', label: t('reportDraft.previewTab') }]} />}>

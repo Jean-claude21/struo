@@ -180,7 +180,7 @@ export interface ClientReportRow { id: string; status: 'draft' | 'sent'; from: s
 export async function listClientReports(db: Db, actor: Actor, projectId: string): Promise<ClientReportRow[]> {
   return asActor(db, actor, async (tx) => {
     const { rows } = await tx.query<ClientReportRow>(
-      `select id, status, to_char(period_from, 'YYYY-MM-DD') as "from", to_char(period_to, 'YYYY-MM-DD') as "to", note, sent_to as "sentTo", sent_at as "sentAt", automatic, created_at as "createdAt"
+      `select id, status, to_char(period_from, 'YYYY-MM-DD') as "from", to_char(period_to, 'YYYY-MM-DD') as "to", note, sent_to as "sentTo", to_char(sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "sentAt", automatic, created_at as "createdAt"
          from client_report where org_id = $1 and project_id = $2 order by created_at desc limit 50`, [actor.orgId, projectId]);
     return rows;
   });
@@ -213,7 +213,7 @@ interface DraftRow { id: string; projectId: string; status: 'draft' | 'sent'; fr
 async function draftRow(q: Query, orgId: string, id: string): Promise<DraftRow> {
   const { rows } = await q.query<DraftRow>(
     `select id, project_id as "projectId", status, to_char(period_from, 'YYYY-MM-DD') as "from", to_char(period_to, 'YYYY-MM-DD') as "to", note, sections,
-            photo_ids as "photoIds", snapshot, automatic, sent_to as "sentTo", sent_at as "sentAt"
+            photo_ids as "photoIds", snapshot, automatic, sent_to as "sentTo", to_char(sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "sentAt"
        from client_report where id = $1 and org_id = $2`, [id, orgId]);
   if (!rows[0]) throw notFound();
   return rows[0];
@@ -349,7 +349,7 @@ export async function sealPortalToken(db: Db, actor: Actor, linkId: string, seal
 /** The reports sent on the link's site, newest first (owner connection, keyed by the token). */
 export async function portalClientReports(owner: Db, token: string): Promise<{ id: string; from: string; to: string; sentAt: string; summary: string | null }[]> {
   const { rows } = await owner.query<{ id: string; from: string; to: string; sentAt: string; summary: string | null }>(
-    `select r.id, to_char(r.period_from, 'YYYY-MM-DD') as "from", to_char(r.period_to, 'YYYY-MM-DD') as "to", r.sent_at as "sentAt",
+    `select r.id, to_char(r.period_from, 'YYYY-MM-DD') as "from", to_char(r.period_to, 'YYYY-MM-DD') as "to", to_char(r.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "sentAt",
             nullif(coalesce(r.snapshot -> 'sections' ->> 'summary', r.sections ->> 'summary'), '') as summary
        from portal_link l join client_report r on r.project_id = l.project_id and r.org_id = l.org_id
       where l.token_hash = $1 and l.revoked_at is null and r.status = 'sent' and r.sent_at is not null order by r.sent_at desc limit 30`, [hashToken(token)]);
