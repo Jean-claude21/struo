@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { LanguageSwitch } from '@/components/PublicHeader.tsx';
 import { PushToggle } from '@/components/PushToggle.tsx';
+import { InstallPrompt } from '@/components/InstallPrompt.tsx';
 import { SignaturePad, type SignaturePadHandle } from '@/components/SignaturePad.tsx';
 import { authClient } from '@/features/auth/client.ts';
 import { AssistantButton, IntelligenceProvider } from '@/components/Intelligence.tsx';
@@ -153,6 +154,7 @@ function FieldApp() {
       {!online ? <p className="fc-offline" role="status"><CloudOff size={18} />{t('fieldx.offline')}</p> : null}
       <div className="field-body" style={{ paddingBottom: '9.5rem' }}>
         {!snapshot ? <p className="notice">{t('fieldApp.neverSynced')}</p> : null}
+        <InstallPrompt scope="field" textKey="install.textField" />
         {snapshot ? <LicenceBar access={snapshot.access} canRenew={snapshot.user.role === 'owner' || snapshot.user.role === 'admin'} /> : null}
         {tab === 'home' && snapshot ? (
           <HomeTab snapshot={snapshot} site={site} queue={queue} onReport={(id) => { chooseSite(id); setFlow('report'); }} onFlow={(next, template) => { if (template) setChecklistTemplate(template); setFlow(next); }} onSite={chooseSite} onOffice={() => setTab('office')} />

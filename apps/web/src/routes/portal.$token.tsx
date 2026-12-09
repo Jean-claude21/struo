@@ -6,6 +6,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, Check, CircleCheck, FileText, FolderOpen, HardHat, Home, KeyRound, Lock, Mail, MessageCircle, Send, Wallet } from 'lucide-react';
 import { LanguageSwitch } from '@/components/PublicHeader.tsx';
+import { InstallPrompt } from '@/components/InstallPrompt.tsx';
 import { SignaturePad, type SignaturePadHandle } from '@/components/SignaturePad.tsx';
 import { Modal, useToast } from '@/components/kit.tsx';
 import { decimalsOf, formatDate, formatMoney, parseMoney, todayIso } from '@/components/ui.tsx';
@@ -271,6 +272,7 @@ function HomeTab({ data, money, date, onTab, onSign }: {
         </div>
       ) : null}
 
+      <InstallPrompt scope={`portal-${token}`} textKey="install.textPortal" iosKey="clientApp.installIos" />
       <InstallCard pushKey={data.pushKey} returning={Boolean(data.since)} />
       <EmailChoice optOut={data.emailOptOut} />
     </div>
@@ -502,12 +504,12 @@ function ClaimDialog({ invoice, money, onClose, onDone }: { invoice: Space['view
   );
 }
 
-/** Installs the space on the phone, then turns notifications on (from the second visit). */
+/** Turns notifications on (from the second visit). Spec 096: installing is offered by InstallPrompt. */
 function InstallCard({ pushKey, returning }: { pushKey: string | null; returning: boolean }) {
   const { t } = useI18n();
   const { token } = Route.useParams();
   const toast = useToast();
-  const [state, setState] = useState<'hidden' | 'ask' | 'ios' | 'done'>('hidden');
+  const [state, setState] = useState<'hidden' | 'ask' | 'done'>('hidden');
   const [prompt, setPrompt] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
     if (!returning) return;
@@ -518,7 +520,8 @@ function InstallCard({ pushKey, returning }: { pushKey: string | null; returning
     try { dismissed = localStorage.getItem(`struo-install-${token}`) === 'no'; } catch { /* private mode */ }
     if (dismissed) return;
     if (canPush && Notification.permission === 'granted') { setState('done'); return; }
-    if (ios && !standalone) { setState('ios'); return; }
+    // An iPhone receives notifications only once installed: InstallPrompt says how, then this card asks.
+    if (ios && !standalone) return;
     if (canPush && Notification.permission === 'default') setState('ask');
     const onPrompt = (event: Event) => { event.preventDefault(); setPrompt(event as Event & { prompt: () => Promise<void> }); };
     window.addEventListener('beforeinstallprompt', onPrompt);
@@ -541,10 +544,10 @@ function InstallCard({ pushKey, returning }: { pushKey: string | null; returning
   return (
     <section className="card stack ca-install">
       <b>{t('clientApp.installTitle')}</b>
-      <p className="small" style={{ margin: 0 }}>{state === 'ios' ? t('clientApp.installIos') : t('clientApp.installText')}</p>
+      <p className="small" style={{ margin: 0 }}>{t('clientApp.installText')}</p>
       <div className="pair">
         <button type="button" className="btn ghost" onClick={dismiss}>{t('clientApp.later')}</button>
-        {state === 'ask' ? <button type="button" className="btn" onClick={() => void enable()}><Bell size={16} />{t('clientApp.enable')}</button> : <span />}
+        <button type="button" className="btn" onClick={() => void enable()}><Bell size={16} />{t('clientApp.enable')}</button>
       </div>
     </section>
   );

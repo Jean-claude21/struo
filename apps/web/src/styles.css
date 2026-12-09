@@ -3054,3 +3054,14 @@ th { letter-spacing: 0; }
 .field-app .check-row { min-height: 56px; }
 .fc-on { display: grid; gap: 2px; }
 .fc-on small { font-size: .875rem; color: var(--ink-soft); }
+
+/* spec 096: the install offer, the same in the office, the field app and the client portal */
+.install-prompt { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .5rem .75rem; margin-bottom: 1rem; padding: .7rem .6rem .7rem 1rem; background: var(--brand-soft); border-radius: var(--radius); }
+.install-prompt-text { display: grid; gap: .15rem; min-width: 0; font-size: .9rem; }
+.install-prompt-text span { color: var(--ink-2); }
+.install-prompt-share { display: inline; vertical-align: -2px; color: var(--brand); }
+@media (max-width: 640px) {
+  .install-prompt { grid-template-columns: 1fr auto; align-items: start; }
+  .install-prompt-close { grid-column: 2; grid-row: 1; }
+  .install-prompt-go { grid-column: 1; grid-row: 2; justify-self: start; }
+}

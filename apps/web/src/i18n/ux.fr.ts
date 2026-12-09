@@ -1626,4 +1626,14 @@ export const uxFr = {
       errUnavailable: "La démo est momentanément indisponible. Réessayez dans une minute.",
     },
   },
+  install: {
+    title: 'Installer Struo sur cet appareil',
+    text: 'Struo s’ouvrira depuis son icône, comme une application.',
+    textField: 'Struo s’ouvrira depuis son icône, comme une application, même sans réseau.',
+    textPortal: 'Retrouvez votre chantier depuis une icône sur votre téléphone.',
+    ios: 'Sur iPhone ou iPad : touchez Partager, puis « Sur l’écran d’accueil ».',
+    menu: 'Ouvrez le menu de votre navigateur, puis choisissez « Installer », « Ajouter à l’écran d’accueil » ou « Ajouter au Dock ».',
+    action: 'Installer',
+    later: 'Plus tard',
+  },
 };
