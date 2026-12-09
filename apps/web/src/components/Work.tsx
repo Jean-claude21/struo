@@ -23,6 +23,9 @@ type Project = { id: string; code: string; name: string };
 const NEXT: Record<Status, Status> = { todo: 'doing', doing: 'done', done: 'todo' };
 const ICON = { todo: Circle, doing: CircleDot, done: Check } as const;
 
+type TaskWhen = 'late' | 'week' | 'later' | 'none';
+const PRIORITY_RANK: Record<string, number> = { urgent: 0, normal: 1, low: 2 };
+
 export function TaskBoard({ tasks, members, projects, projectId, role, userId, milestones, phases }: {
   tasks: Task[]; members: Member[]; projects?: Project[]; projectId?: string; role: Role; userId: string;
   /** On a site: what a task may serve in its planning (spec 048). */
@@ -56,6 +59,17 @@ export function TaskBoard({ tasks, members, projects, projectId, role, userId, m
     if (ok) form.reset();
   };
   const mayMove = (task: Task) => writer || task.assigneeId === userId;
+  // Spec 095: open tasks read by when they are due — late first, then this week, later, undated.
+  const today = todayIso(0);
+  const when = (task: Task): TaskWhen => (!task.dueOn ? 'none' : task.dueOn < today ? 'late' : task.dueOn <= weekEnd ? 'week' : 'later');
+  const byDue = (a: Task, b: Task) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1);
+  const sections: { key: TaskWhen | 'all'; items: Task[] }[] = filter === 'done'
+    ? [{ key: 'all', items: shown }]
+    : (['late', 'week', 'later', 'none'] as const).map((key) => ({ key, items: shown.filter((task) => when(task) === key).sort(byDue) })).filter((section) => section.items.length);
+  const open = tasks.filter((task) => task.status !== 'done');
+  const lateCount = open.filter((task) => when(task) === 'late').length;
+  const weekCount = open.filter((task) => when(task) === 'week').length;
+  const remove = (task: Task) => { if (window.confirm(t('tasks.removeConfirm', { title: task.title }))) void run(() => removeTask({ data: { id: task.id } }), t('tasks.removed')); };
   return (
     <Panel title={t('tasks.title')} sub={t('tasks.sub')} flush
       actions={<Seg label={t('tasks.filter')} value={filter} onChange={setFilter} items={[
@@ -96,9 +110,15 @@ export function TaskBoard({ tasks, members, projects, projectId, role, userId, m
           <button type="submit" className="btn small" disabled={busy}>{t('tasks.add')}</button>
         </form>
       ) : null}
-      {shown.length ? (
+      {open.length ? (
+        <p className="task-head">{lateCount ? <b className="is-hot">{t(lateCount === 1 ? 'tasks.headLateOne' : 'tasks.headLate', { n: lateCount })}</b> : <b>{t('tasks.headNoLate')}</b>}
+          {' '}{t('tasks.headRest', { week: weekCount, open: open.length })}</p>
+      ) : null}
+      {shown.length ? sections.map((section) => (
+        <section key={section.key} className="task-section" aria-label={section.key === 'all' ? undefined : t(`tasks.when.${section.key}` as never)}>
+        {section.key === 'all' ? null : <h3 className={`task-when is-${section.key}`}>{t(`tasks.when.${section.key}` as never)} <span className="num">{section.items.length}</span></h3>}
         <ul className="task-list">
-          {shown.map((task) => {
+          {section.items.map((task) => {
             const Icon = ICON[task.status];
             return (
               <li key={task.id} className={`task ${task.status} ${task.priority}`}>
@@ -112,20 +132,21 @@ export function TaskBoard({ tasks, members, projects, projectId, role, userId, m
                     {projectId ? null : <Link to="/app/projects/$projectId" params={{ projectId: task.projectId }}>{task.projectCode}</Link>}
                     <span className={`task-status ${task.status}`}>{t(`tasks.statuses.${task.status}`)}</span>
                     {task.priority === 'urgent' ? <span className="task-urgent">{t('tasks.priorities.urgent')}</span> : null}
-                    {task.incidentId ? <span className="task-urgent"><TriangleAlert size={12} />{t('tasks.fromIncident')}</span> : null}
+                    {task.incidentId ? <span className="task-from"><TriangleAlert size={12} />{t('tasks.fromIncident')}</span> : null}
                     {task.milestoneName ? <span><Flag size={12} />{task.milestoneName}</span> : task.phaseName ? <span><Layers size={12} />{task.phaseName}</span> : null}
                     {task.dueOn ? <span className={task.late ? 'task-late' : undefined}><CalendarClock size={12} /><DateText value={task.dueOn} /></span> : null}
                   </span>
                 </div>
                 <span className="task-who">{task.assigneeName ? <><Avatar name={task.assigneeName} /><span className="hide-m">{task.assigneeName}</span></> : <span className="faint small">{t('tasks.nobody')}</span>}</span>
                 {writer ? (
-                  <button type="button" className="icon-btn" aria-label={t('tasks.remove')} onClick={() => void run(() => removeTask({ data: { id: task.id } }), t('tasks.removed'))}><Trash2 size={15} /></button>
+                  <button type="button" className="icon-btn" aria-label={t('tasks.remove')} onClick={() => remove(task)}><Trash2 size={15} /></button>
                 ) : null}
               </li>
             );
           })}
         </ul>
-      ) : (
+        </section>
+      )) : (
         <div style={{ padding: '1rem' }}>
           <EmptyState icon={ListChecks} title={filter === 'done' ? t('tasks.noneDone') : t('tasks.none')} text={writer && filter !== 'done' ? t('tasks.noneHint') : undefined} />
         </div>

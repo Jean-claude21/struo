@@ -22,6 +22,8 @@ export interface Column<T> {
   edit?: (row: T, close: () => void) => ReactNode;
 }
 
+const CARD_STEP = 30;
+
 export function DataTable<T>({
   rows, columns, fields, state, update, rowId, onRowClick, bulkActions, onAdd, addLabel, empty, groupHeader, rowMenu, onRename, renameOf, onAddInGroup,
 }: {
@@ -52,6 +54,8 @@ export function DataTable<T>({
   const [menu, setMenu] = useState<{ row: T; at: MenuAt } | null>(null);
   const [editing, setEditing] = useState<{ row: T; column: Column<T>; at: MenuAt } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Spec 095: on a phone the cards come 30 at a time (a list of hundreds made a page of 37 000 px).
+  const [cardCount, setCardCount] = useState(CARD_STEP);
   useEffect(() => {
     if (!selected.size) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('.pop, .modal')) setSelected(new Set()); };
@@ -194,7 +198,7 @@ export function DataTable<T>({
         </table>
       </div>
       <div className="dt-cards only-m">
-        {rows.map((row) => (
+        {rows.slice(0, cardCount).map((row) => (
           <button key={rowId(row)} type="button" onContextMenu={rowMenu ? (event) => setMenu({ row, at: menuAt(event) }) : undefined} className="dt-card" style={{ textAlign: 'left', font: 'inherit', color: 'inherit', cursor: onRowClick ? 'pointer' : 'default' }} onClick={() => onRowClick?.(row)}>
             {(() => {
               // Spec 090: on a phone a row is a card: what it is, its amount on the right, then a few facts.
@@ -211,6 +215,11 @@ export function DataTable<T>({
             })()}
           </button>
         ))}
+        {rows.length > cardCount ? (
+          <button type="button" className="btn secondary dt-more" onClick={() => setCardCount((count) => count + CARD_STEP)}>
+            {t('views.showMore', { n: Math.min(CARD_STEP, rows.length - cardCount), left: rows.length - cardCount })}
+          </button>
+        ) : null}
         {onAdd ? <button type="button" className="btn secondary" onClick={onAdd}><Plus size={15} />{addLabel}</button> : null}
       </div>
       <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)}>{menu && rowMenu ? rowMenu(menu.row, () => setMenu(null)) : null}</ContextMenu>

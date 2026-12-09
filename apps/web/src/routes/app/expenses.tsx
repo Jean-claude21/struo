@@ -55,6 +55,8 @@ function Expenses() {
     { key: 'amount', label: t('app.amount'), width: 150, align: 'right', cell: (row) => <b>{money(row.amountMinor)}</b> },
   ];
 
+  // Spec 095: the question of this page — which site costs more than its progress is worth (CPI < 1).
+  const over = data.byProject.filter((project) => project.cpi !== null && project.cpi < 1).sort((a, b) => (a.cpi ?? 1) - (b.cpi ?? 1));
   const segments = data.bySegment;
   const best = [...segments].filter((segment) => segment.marginPct !== null).sort((a, b) => (b.marginPct ?? 0) - (a.marginPct ?? 0))[0];
   const totalSpent = data.byProject.reduce((sum, project) => sum + Number(project.spentMinor), 0);
@@ -72,8 +74,11 @@ function Expenses() {
       <PageHeader title={t('expenses.title')} text={t('exp.subtitle')}>
         {canWrite && data.projects.length ? <ExpenseDialog projects={data.projects} currency={data.currency} /> : null}
       </PageHeader>
+      <p className="mn-phrase">{over.length
+        ? <><b>{t(over.length === 1 ? 'exp.headOverOne' : 'exp.headOver', { n: over.length })}</b> {over.map((project) => `${project.code} (${t('exp.cpiShort', { cpi: project.cpi! })})`).join(', ')}. {t('exp.headWhy')}</>
+        : <b>{t('exp.headNone')}</b>}</p>
       <div className="grid kpis">
-        <KpiTile label={t('expenses.spent')} value={money(totalSpent)} tone="brand" />
+        <KpiTile label={t('expenses.spent')} value={money(totalSpent)} />
         <KpiTile label={t('expenses.invoiced')} value={money(totalInvoiced)} />
         <KpiTile icon={TrendingUp} label={t('expenses.margin')} value={totalInvoiced ? `${Math.round(((totalInvoiced - totalSpent) / totalInvoiced) * 100)} %` : '—'} sub={money(totalInvoiced - totalSpent)} subTone={totalInvoiced - totalSpent < 0 ? 'bad' : 'ok'} />
         {best ? <KpiTile icon={PieChart} label={t('exp.best')} value={best.segment} sub={`${best.marginPct} %`} subTone="ok" /> : null}
