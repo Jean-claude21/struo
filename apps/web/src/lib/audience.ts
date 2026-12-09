@@ -6,7 +6,7 @@ type Umami = { track: (payload?: unknown, data?: Record<string, unknown>) => unk
 const umami = () => (typeof window === 'undefined' ? undefined : (window as unknown as { umami?: Umami }).umami);
 
 /** The pages counted: what a prospect sees before having an account. */
-export const PUBLIC_PATHS = new Set(['/', '/demo', '/signup', '/login', '/forgot-password', '/onboarding', '/mentions-legales', '/confidentialite', '/cookies', '/conditions', '/traitement-donnees']);
+export const PUBLIC_PATHS = new Set(['/', '/demo', '/signup', '/login', '/forgot-password', '/onboarding', '/tarifs', '/mentions-legales', '/confidentialite', '/cookies', '/conditions', '/traitement-donnees']);
 
 /** Only these parameters of the address are kept: they name a campaign, never a person. */
 const CAMPAIGN = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'ref'];
@@ -46,7 +46,7 @@ export function trackSuccess(name: 'signup-done' | 'company-created' | 'contact-
 }
 
 /** Spec 075: a named moment on the public pages (no personal data in `data`). */
-export type AudienceEvent = 'lp-country' | 'lp-calc-used' | 'lp-pricing-seen' | 'lp-proof-seen' | 'contact-error';
+export type AudienceEvent = 'lp-country' | 'lp-role' | 'contact-error';
 export function trackEvent(name: AudienceEvent, data?: Record<string, string | number>): void {
   umami()?.track(name, data);
 }

@@ -1,19 +1,20 @@
 ---
-version: 1
+version: 2
 slug: "src-routes-index-tsx"
 primary_target: "src/routes/index.tsx"
-related_targets: []
+related_targets: ["src/routes/tarifs.tsx", "src/components/Site.tsx"]
 ---
 
 # Landing (/) — surface brief
 
-Mode: Persuade. Audience: owner of a construction company (5–200 people). Action: open the role demo (primary), start the 14-day trial (secondary). Proof: the product at work (live "Today" console, offline report simulation), sourced industry figures, the visitor's own estimate. Constraints: international (no country names), prices in the visitor's country currency or "on quote", no guarantee, no invented testimonial.
+Mode: Persuade. Audience: two visitors. The owner of a construction company (5–200 people), and the people on site (engineer, site lead, worker) who were sent the link. Action: the owner creates a free account (primary) or opens the demo; the person on site signs in or forwards Struo to the boss on WhatsApp. Proof: the real product (euro demo company captures), nothing else. Constraints: international (no country, city or local currency), only what the code does, no guarantee, no testimonial, free plan limits read from the plan.
 
-## Direction contract
+## Direction contract (spec 101, replaces spec 088)
 
-THESIS: Good management made visible. The page shows a company's day arriving as signals and turning into calm decisions; it refuses the split hero over a row of equal feature cards.
-OWN-WORLD: site-ink green-black ground for hero and decision bands, paper for reading bands, one orange (#ec5426 family) for action and emphasis words; DM Sans heavy and tight for headlines, DM Mono only for times, site codes and amounts; hairline rules, flat panels, real site photos.
-STORY: you do good work, it stays invisible and costs time (sourced), Struo shows what, when, where, each role its part, the client sees a professional company, priced for your country, open the demo.
-FIRST VIEWPORT: dark band; left the headline "Ce qui est bien géré se voit." at display scale with the orange emphasis, lead, primary demo button and trial link; right the live Today console (map with five sites, the day's signals cycling); below the fold edge an orange ribbon of the day's events scrolling.
-FORM: pinned by the user (the standalone page on :4183, same world as the app); seed: none (pinned) — "Inspire toi de ce http://localhost:4183/#".
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+THESIS: Few words, the visitor says who they are, the real product shows the rest. It refuses the long sales page (problem, calculator, pillars, offer, proof, pricing grid) the founder judged too heavy.
+OWN-WORLD: paper ground (#f8f7f1), one orange (#b9461e) for action and the emphasis words, one dark band (#14201b) for the free plan; DM Sans 640 tight for headlines; hairline rules, radius 6, no cards around text; real captures in a light window frame or a dark phone frame.
+STORY: owner path — the morning in one minute (the Today screen, three notes that light their spot), from the site to the client without a call (field phone, office inbox, client portal), free with no time limit, four questions. Site path — your site from your phone (phone over a real site photo), four actions, show it to your boss, two questions.
+FIRST VIEWPORT: the headline of the chosen path, the two role choices, the lead, two buttons, the free line; the product below the words.
+MOTION: one authored moment, the product wiping in from below when the role changes; none for reduced motion.
+FORM: pinned by the user, the validated mockup maquettes/struo-ux/landing-soft.html (2026-12-10).
+PRICING: on /tarifs, free plan first, paid plans at the visitor's country price, the call-back form under it.
