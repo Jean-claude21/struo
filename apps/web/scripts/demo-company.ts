@@ -840,6 +840,23 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   }
   log(`crew: ${CREW.length} workers, ${presences} presences, ${SUBS.length} subcontracts`);
 
+  // ---------------------------------------------------------------- who is on which site (spec 099)
+  // Each site's engineer is assigned from the site's start; each worker to their home site. Komi also
+  // helps on KC-02 for three weeks: as a site lead assigned somewhere, the field app shows him his sites.
+  let assignments = 0;
+  for (const site of SITES) {
+    if (!ids[site.code] || site.status === 'done') continue;
+    await core.assignToProject(app, boss, { projectId: ids[site.code], userId: userIds[site.engineer], startsOn: day(site.start) });
+    assignments++;
+  }
+  for (const { id, site } of Object.values(workerIds)) {
+    if (!ids[site]) continue;
+    await core.assignToProject(app, boss, { projectId: ids[site], workerId: id });
+    assignments++;
+  }
+  if (ids['KC-02']) { await core.assignToProject(app, boss, { projectId: ids['KC-02'], userId: userIds.komi, startsOn: day(-7), endsOn: day(14) }); assignments++; }
+  log(`team: ${assignments} assignments`);
+
   // ---------------------------------------------------------------- the journal follows the real dates
   await owner.query(
     `update journal j set at = x.at from (

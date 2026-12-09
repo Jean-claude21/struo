@@ -1,5 +1,6 @@
 // Field crew (spec 047): the workers without an account, who was present where (ticked by the site
 // lead in the day's report, corrected here), and the subcontractors paid by the job.
+import { PersonSites } from '@/components/SiteTeam.tsx';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { HardHat, Handshake, Pencil, Users } from 'lucide-react';
@@ -91,12 +92,13 @@ function Workers({ data }: { data: Data }) {
       </details>
       {data.workers.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>{t('crew.name')}</th><th>{t('crew.trade')}</th><th>{t('crew.phone')}</th>{data.canRates ? <th className="right">{t('crew.rate', { currency: data.currency })}</th> : null}<th className="right">{t('crew.days30')}</th><th>{t('crew.lastSeen')}</th><th /></tr></thead>
+          <thead><tr><th>{t('crew.name')}</th><th>{t('crew.trade')}</th><th>{t('crew.phone')}</th><th>{t('team2.sites')}</th>{data.canRates ? <th className="right">{t('crew.rate', { currency: data.currency })}</th> : null}<th className="right">{t('crew.days30')}</th><th>{t('crew.lastSeen')}</th><th /></tr></thead>
           <tbody>{data.workers.map((worker) => (
             <tr key={worker.id} className={worker.active ? undefined : 'muted'}>
               <td><b>{worker.name}</b></td>
               <td>{worker.trade ?? ''}</td>
               <td>{worker.phone ? <a href={`tel:${worker.phone}`}>{worker.phone}</a> : ''}</td>
+              <td><PersonSites sites={data.sites[worker.id]} /></td>
               {data.canRates ? (
                 <td className="right">
                   <RateCell key={`${worker.id}-${worker.dayRateMinor ?? ''}`} value={worker.dayRateMinor} currency={data.currency} label={`${t('crew.rate', { currency: data.currency })} · ${worker.name}`}

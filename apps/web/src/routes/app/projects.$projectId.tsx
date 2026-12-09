@@ -22,6 +22,7 @@ import { DayJournal } from '@/routes/print.journal.tsx';
 import { ChevronLeft, ChevronRight, FileText, Pencil, Plus } from 'lucide-react';
 import { ClientReportTab } from '@/components/ClientReportEditor.tsx';
 import { MaterialRequests } from '@/components/MaterialRequests.tsx';
+import { SiteTeam } from '@/components/SiteTeam.tsx';
 
 export const Route = createFileRoute('/app/projects/$projectId')({
   validateSearch: (search: Record<string, unknown>): { tab?: string; report?: string } => ({
@@ -255,6 +256,7 @@ function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
           ) : <p className="muted small" style={{ margin: 0 }}>{t('families.contractNone')}</p>}
         </Panel>
       </div>
+      <SiteTeam data={data} />
       {journal.length ? (
         <Panel title={t('field.reports')} sub={toReview ? t('sitex.reportsWaiting', { n: toReview }) : undefined}
           actions={data.reports.length > journal.length ? <button type="button" className="btn ghost small" onClick={() => setTab('field')}>{t('sitex.allReports', { n: data.reports.length })}</button> : undefined}>

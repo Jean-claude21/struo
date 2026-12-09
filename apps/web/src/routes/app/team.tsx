@@ -1,5 +1,6 @@
 // Team (spec 024, screen A5/05): members with their role and last activity, pending invitations, and
 // an invitation that starts from the role (illustrated, one line each) then the channel.
+import { PersonSites } from '@/components/SiteTeam.tsx';
 import { can, ROLES, type Role } from '@struo/core/permissions';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -36,7 +37,7 @@ function Team() {
       </PageHeader>
       <Panel title={t('team.members', { n: data.members.length })} flush>
         <div className="table-wrap"><table>
-          <thead><tr><th>{t('clientInvite.contactName')}</th><th>{t('settings.role')}</th><th>{t('team.lastActivity')}</th>{manage ? <th /> : null}</tr></thead>
+          <thead><tr><th>{t('clientInvite.contactName')}</th><th>{t('settings.role')}</th><th>{t('team2.sites')}</th><th>{t('team.lastActivity')}</th>{manage ? <th /> : null}</tr></thead>
           <tbody>{data.members.map((member) => (
             <tr key={member.memberId}>
               <td><span className="row nowrap"><Avatar name={member.name} size="md" /><span><b>{member.name}</b>{member.userId === data.userId ? <span className="faint small"> · {t('team.you')}</span> : null}<br /><span className="muted small">{member.email}</span></span></span></td>
@@ -47,6 +48,7 @@ function Team() {
                   </select>
                 ) : <span className="badge" style={{ color: ROLE_COLOR[member.role] }}>{t(`roles.${member.role}`)}</span>}
               </td>
+              <td><PersonSites sites={data.sites[member.userId]} /></td>
               <td className="muted">{member.lastActivity ? ago(member.lastActivity) : t('team.never')}</td>
               {manage ? <td className="right">{member.userId !== data.userId ? (
                 <button type="button" className="icon-btn" aria-label={t('app.remove')} onClick={() => void run(() => removeMember({ data: { memberId: member.memberId } }))}><Trash2 size={15} /></button>

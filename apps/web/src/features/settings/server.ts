@@ -118,14 +118,15 @@ export const inviteMember = createServerFn({ method: 'POST' })
 export const getTeamPage = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db, env } = runtime();
-    const [members, invitations, settings, last] = await Promise.all([
+    const [members, invitations, settings, last, sites] = await Promise.all([
       core.listMembers(db, actor),
       core.can(actor.role, 'members.manage') ? core.listInvitations(db, actor) : Promise.resolve([]),
       core.getSettings(db, actor),
       core.memberActivity(db, actor),
+      core.sitesByPerson(db, actor),
     ]);
     return {
-      role: actor.role, userId: actor.userId, companyName: settings.name, baseUrl: env.APP_BASE_URL, invitations,
+      role: actor.role, userId: actor.userId, companyName: settings.name, baseUrl: env.APP_BASE_URL, invitations, sites: sites.members,
       members: members.map((member) => ({ ...member, lastActivity: last.get(member.userId) ?? null })),
     };
   }),
