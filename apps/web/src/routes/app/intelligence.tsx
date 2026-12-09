@@ -103,9 +103,6 @@ function Connection({ data }: { data: Data }) {
             <a className="btn small" href="/api/ai/chatgpt/start"><MessageSquare size={14} />{t('ai.page.chatgptButton')}</a>
           ) : <p className="small notice info" style={{ margin: 0 }}>{t('ai.page.chatgptWaiting')}</p>}
         </Panel>
-        <Panel title={<span className="row tight"><Sparkles size={17} />{t('ai.page.claude')}</span>} actions={<span className="badge">{t('ai.page.soon')}</span>}>
-          <p className="small muted" style={{ margin: 0 }}>{t('ai.page.claudeText')}</p>
-        </Panel>
       </div>
       {can(data.role, 'org.manage') ? (
         <Panel title={t('ai.page.policy')} sub={t('ai.page.policyHelp')}>

@@ -85,6 +85,18 @@ export interface DocumentReader {
   readonly configured: boolean;
   /** Reads a photographed delivery note. Unknown fields stay null: nothing is guessed. */
   readDeliveryNote(image: { body: Uint8Array; mediaType: string }, locale: 'fr' | 'en'): Promise<DeliveryNoteFields>;
+  /**
+   * Spec 094: reads the photos of a field report against what the site lead proposes. Says what is
+   * visible and what is not; `supports` tells whether the photos back the proposed progress. Never
+   * invents: when the photos do not tell, it says so ('unknown').
+   */
+  readSitePhotos(
+    images: { body: Uint8Array; mediaType: string }[],
+    context: { phase: string | null; from: number | null; to: number | null; note: string | null },
+    locale: 'fr' | 'en',
+  ): Promise<{ seen: string; notSeen: string | null; supports: 'yes' | 'partly' | 'no' | 'unknown' }>;
+  /** The model that reads, kept with each reading. */
+  readonly model: string;
 }
 
 export interface Answerer {

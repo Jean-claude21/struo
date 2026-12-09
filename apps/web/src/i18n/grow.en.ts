@@ -285,7 +285,7 @@ export const growEn = {
     incidents: "{n} open incident(s)",
     open: "Open the site",
     missing: "{n} site(s) without a position ({codes}): add it on the site’s page.",
-    state: { bad: "Incident", warn: "To watch", ok: "Up to date", done: "Done" },
+    state: { bad: "Blocking", warn: "To watch", ok: "On track", done: "Done" },
   },
   tasks: {
     nav: "Tasks",
@@ -758,7 +758,7 @@ export const growEn = {
   },
   teamPush: {
     title: "Notifications on this phone",
-    askTitle: "Be told on this phone",
+    askTitle: "Be told on this device",
     askText: "Tasks given to you, incidents, reports to review, thread messages and material requests: get them here, even with the app closed.",
     enable: "Turn notifications on",
     on: "Notifications turned on for this device.",

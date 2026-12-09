@@ -1,4 +1,4 @@
-import { DomainError, getSettings, setReportTranscript, submitReport, type Actor } from '@struo/core';
+import { DomainError, getSettings, markReportReading, reportReadingContext, setReportReading, setReportTranscript, submitReport, type Actor } from '@struo/core';
 import { createFileRoute } from '@tanstack/react-router';
 import { actorFromRequest, ALLOWED_IMAGE_TYPES } from '@/server/api.server.ts';
 import { jsonError } from '@/server/context.server.ts';
@@ -51,6 +51,7 @@ export const Route = createFileRoute('/api/field/reports')({
           }
           const result = await submitReport(runtime().db, actor, { ...report, photos, audio });
           if (result.hasAudio) void transcribeLater(actor, result.id, audio!);
+          if (result.created && photos.length) void readLater(actor, result.id, photos);
           // Spec 052: the office learns a report waits for its review.
           if (result.created) void notifyTeam(runtime(), actor, String(report.projectId), 'report', { author: await authorName(runtime(), actor) });
           return Response.json(result, { status: result.created ? 201 : 200 });
@@ -75,5 +76,28 @@ async function transcribeLater(actor: Actor, reportId: string, audio: { storageK
   } catch (error) {
     console.error('[transcribe]', error);
     await setReportTranscript(db, { ...actor, door: 'job' }, reportId, { status: 'failed' }).catch(() => undefined);
+  }
+}
+
+/** Spec 094: reads the photos after the answer is sent; without a reader, nothing is shown (never invented). */
+async function readLater(actor: Actor, reportId: string, photos: { storageKey: string; mediaType: string }[]) {
+  const { db, storage, reader } = runtime();
+  if (!reader.configured) return;
+  const job = { ...actor, door: 'job' as const };
+  try {
+    await markReportReading(db, job, reportId);
+    const images = [];
+    for (const photo of photos.slice(0, 4)) {
+      const file = await storage.get(photo.storageKey);
+      if (file) images.push({ body: file.body, mediaType: photo.mediaType });
+    }
+    if (!images.length) throw new Error('photos missing');
+    const { locale } = await getSettings(db, actor);
+    const context = await reportReadingContext(db, job, reportId);
+    const reading = await reader.readSitePhotos(images, context ?? { phase: null, from: null, to: null, note: null }, locale);
+    await setReportReading(db, job, reportId, { status: 'done', reading, model: reader.model });
+  } catch (error) {
+    console.error('[photo reading]', error);
+    await setReportReading(db, job, reportId, { status: 'failed' }).catch(() => undefined);
   }
 }

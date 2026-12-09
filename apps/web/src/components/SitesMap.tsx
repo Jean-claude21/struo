@@ -8,26 +8,23 @@ import { ArrowRight, MapPin, TriangleAlert } from 'lucide-react';
 import type { Map as LeafletMap, Marker } from 'leaflet';
 import { Panel, Progress, useRelative } from './kit.tsx';
 import { useI18n } from '@/i18n/index.tsx';
+import type { SiteGroup } from './SiteLines.tsx';
 
 export type MapSite = {
   id: string; code: string; name: string; status: string; progressPct: number; health: string;
   latitude: number | null; longitude: number | null; location: string | null; lastReportAt: string | null; openIncidents: number;
 };
 type State = 'bad' | 'warn' | 'ok' | 'done';
-const STALE_DAYS = 3;
+const STATE_OF: Record<SiteGroup, State> = { block: 'bad', watch: 'warn', ok: 'ok', done: 'done' };
 /** Leaflet is a UMD bundle: depending on the bundler the API is the module or its default export. */
 const loadLeaflet = async () => { const mod = await import('leaflet'); return ((mod as unknown as { default?: typeof mod }).default ?? mod); };
 
-/** One state per site, worst first: an open incident or overdue money, then silence or slipping cash. */
-export function siteState(site: MapSite, now = Date.now()): State {
-  if (site.status === 'done') return 'done';
-  if (site.openIncidents > 0 || site.health === 'critical') return 'bad';
-  const silent = site.status === 'active' && (!site.lastReportAt || now - new Date(site.lastReportAt).getTime() > STALE_DAYS * 86_400_000);
-  if (site.health === 'weak' || silent) return 'warn';
-  return 'ok';
-}
-
-export function SitesMap({ sites }: { sites: MapSite[] }) {
+/**
+ * Spec 095: the map no longer has its own rule. It takes each site's state from the one rule of the
+ * sites list and the village (`siteGroup`, decision 0007), so the three views never disagree.
+ */
+export function SitesMap({ sites, groups, embedded }: { sites: MapSite[]; groups: Map<string, SiteGroup>; embedded?: boolean }) {
+  const siteState = (site: MapSite): State => STATE_OF[groups.get(site.id) ?? (site.status === 'done' ? 'done' : 'ok')];
   const { t } = useI18n();
   const ago = useRelative();
   const box = useRef<HTMLDivElement>(null);
@@ -112,7 +109,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
   const missing = sites.filter((site) => site.status !== 'done' && (site.latitude === null || site.longitude === null));
   const label = (state: State) => t(`sitesMap.state.${state}`);
   return (
-    <Panel title={t('sitesMap.title')} sub={t('sitesMap.sub')} flush
+    <Panel title={embedded ? undefined : t('sitesMap.title')} sub={embedded ? undefined : t('sitesMap.sub')} flush
       actions={(
         <div className="seg" role="group" aria-label={t('sitesMap.filter')}>
           {(['all', 'bad', 'warn'] as const).map((value) => (

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import * as core from '@struo/core';
+import { loadReadings, readingKey } from './demo-readings.ts';
 
 export interface DemoContext {
   owner: core.Db;
@@ -48,7 +49,13 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   const round = (value: number, step = 5_000) => Math.round(value / step) * step;
 
   const day = (offset: number) => { const date = new Date(); date.setDate(date.getDate() + offset); return date.toISOString().slice(0, 10); };
-  const at = (offset: number, hour = 9, minute = 15) => { const date = new Date(); date.setDate(date.getDate() + offset); date.setHours(hour, minute, 0, 0); return date.toISOString(); };
+  const at = (offset: number, hour = 9, minute = 15) => {
+    const now = new Date();
+    const date = new Date(); date.setDate(date.getDate() + offset); date.setHours(hour, minute, 0, 0);
+    // Spec 094: nothing happened later than now (a photo « at 14:56 » seen at 12:47 breaks trust).
+    if (offset === 0 && date > now) return new Date(now.getTime() - (60 + minute) * 60_000).toISOString();
+    return date.toISOString();
+  };
   const M = 1_000_000;
 
   async function ensureUser(name: string, email: string): Promise<string> {
@@ -142,7 +149,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     amegah: await client('M. Kodjo Amegah', 'individual', '+32 470 11 22 33', 'k.amegah@example.test', 'BE'),
     cocotiers: await client('SCI Les Cocotiers', 'company', '22 21 40 50', 'gerance@cocotiers.example.test'),
     commune: await client('Commune de Bellevue', 'public', '22 25 10 12', 'services.techniques@bellevue.example.test'),
-    golfe: await client('Logistique du Golfe SA', 'company', '22 27 33 90', 'achats@logistique-golfe.example.test'),
+    golfe: await client('Logistique Portuaire SA', 'company', '22 27 33 90', 'achats@logistique-portuaire.example.test'),
     grace: await client('Association Sainte-Grâce', 'company', '92 40 18 61', 'direction@saintegrace.example.test'),
     ong: await client('ONG Eau Vive', 'company', '22 61 77 05', 'admin@eauvive.example.test'),
     kossi: await client('Mme Ablavi Kossi', 'individual', '+33 6 45 67 89 10', 'ablavi.kossi@example.test', 'FR'),
@@ -157,11 +164,15 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     code: string; name: string; type: string; client: string; location: string; lat: number; lng: number;
     start: number; end: number; status: 'active' | 'pending' | 'suspended' | 'done'; budget: number; progress: number[];
     lead: Person; engineer: Person; photos: string[][]; lastReport?: number; reportEvery: [number, number];
+    /** Spec 094: photos allowed for the reports still to validate, when the site's current state limits them. */
+    recentPhotos?: string[];
   }
   const SITES: SiteSpec[] = [
     { code: 'KC-01', name: 'Villa R+1 Amegah', type: 'Rés', client: clients.amegah, location: 'Quartier Nord', lat: 6.2279, lng: 1.2114,
-      start: -200, end: 60, status: 'active', budget: 68 * M, progress: [100, 100, 92, 35, 0], lead: 'komi', engineer: 'jean', reportEvery: [2, 4],
-      photos: [['m01-site-meeting'], ['f01-excavation', 'f02-rebar-footings', 'f03-footing-pour', 'f04-ground-beam'], ['e01-block-walls', 'e02-column-formwork', 'e03-slab-formwork', 'e04-slab-pour', 'e05-villa-frame'], ['t03-timber-roof', 't02-roof-sheets', 'e05-villa-frame'], ['s02-plastering']] },
+      start: -200, end: 60, status: 'active', budget: 68 * M, progress: [100, 100, 92, 0, 0], lead: 'komi', engineer: 'jean', reportEvery: [2, 4],
+      // The concrete mixer is down: nothing poured lately, the walls of the upper floor go up.
+      recentPhotos: ['e05-villa-frame', 'e01-block-walls'],
+      photos: [['m01-site-meeting'], ['f01-excavation', 'f02-rebar-footings', 'f03-footing-pour', 'f04-ground-beam'], ['e01-block-walls', 'e02-column-formwork', 'e03-slab-formwork', 'e04-slab-pour', 'e05-villa-frame'], ['e05-villa-frame'], ['s02-plastering']] },
     { code: 'KC-02', name: 'Immeuble R+4 Les Cocotiers', type: 'Rés', client: clients.cocotiers, location: 'Quartier du Lac', lat: 6.1462, lng: 1.2402,
       start: -260, end: 200, status: 'active', budget: 420 * M, progress: [100, 100, 52, 0, 0], lead: 'yao', engineer: 'jean', reportEvery: [1, 3],
       photos: [['m01-site-meeting'], ['f01-excavation', 'f02-rebar-footings', 'f03-footing-pour'], ['i01-building-r4-frame', 'i02-r4-rebar-columns', 'e03-slab-formwork', 'e04-slab-pour', 'e02-column-formwork'], [], []] },
@@ -216,28 +227,44 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   log('sites ready');
 
   // ---------------------------------------------------------------- field reports with photos
-  const NOTES: string[][] = [
-    ['Relevé topographique fait avec le géomètre, bornes posées.', 'Réunion de lancement avec le client et le bureau de contrôle.', 'Implantation validée, piquets et cordeaux en place.',
-      'Étude de sol reçue : bon sol à 1,20 m.', 'Plans d’exécution validés par le bureau d’études.', 'Débroussaillage et clôture provisoire terminés.', 'Installation de chantier : magasin, point d’eau, panneau.'],
-    ['Fouilles en rigole terminées sur l’axe {axis}.', 'Ferraillage des semelles posé sur l’axe {axis}, contrôle de l’enrobage fait.', 'Béton de propreté coulé sur {n} semelles.',
-      'Coulage des semelles isolées, {m3} m³, éprouvettes prélevées.', 'Longrines coffrées sur l’axe {axis}, coulage prévu demain matin.', 'Remblai compacté par couches de 20 cm, essai à la plaque OK.',
-      'Fouilles reprises après la pluie, fond nettoyé.', 'Contrôle du ferraillage par le bureau de contrôle : conforme.', 'Hérisson et dallage du rez-de-chaussée coulés.'],
-    ['Élévation des agglos de 15, {pct} % du niveau fait.', 'Poteaux de l’axe {axis} coulés, décoffrage dans 48 h.', 'Coffrage du plancher en cours, étais posés tous les 80 cm.',
-      'Pose des hourdis et du ferraillage de la dalle, zone {axis}.', 'Dalle coulée avec la pompe, {m3} m³, cure à l’eau lancée.', 'Chaînages hauts coulés, linteaux posés au-dessus des ouvertures.',
-      'Escalier coffré et ferraillé.', 'Décoffrage des poutres de l’axe {axis}, aspect correct.', 'Réservations électricité et plomberie posées avant coulage.', 'Acrotères montés côté rue.'],
-    ['Charpente posée sur {n} fermes, contrôle des fixations.', 'Pose des tôles bac acier, {pct} % du toit couvert.', 'Faîtage et rives posés.',
-      'Gouttières et descentes d’eau posées côté {side}.', 'Étanchéité de la terrasse : première couche appliquée.', 'Contrôle de l’écoulement des eaux de pluie : OK.'],
-    ['Enduit intérieur terminé dans {n} pièces.', 'Carrelage posé dans {n} pièces, joints demain.', 'Peinture première couche dans les salles côté {side}.',
-      'Pose des menuiseries aluminium au rez-de-chaussée.', 'Électricité : tirage des câbles terminé, tableau posé.', 'Plomberie : essais de pression OK.',
-      'Faux plafond posé dans {n} pièces.', 'Pose des portes intérieures.', 'Nettoyage de fin de lot et liste des réserves établie.'],
-  ];
+  // Spec 094: each note describes the photo sent with it, so what the site lead says, what the photo
+  // shows and what Struo reads on it agree.
+  const PHOTO_NOTES: Record<string, string[]> = {
+    'm01-site-meeting': ['Réunion sur le chantier avec le bureau d’études, plans revus ensemble.', 'Point avec le client et le bureau de contrôle, plans d’exécution validés.'],
+    'c02-site-board': ['Installation de chantier : clôture en tôles posée, panneau de chantier en place.'],
+    'v02-four-villas-plot': ['Terrain débroussaillé, implantation des quatre villas à faire avec le géomètre.'],
+    'b02-office-before': ['Dépose du faux plafond et des cloisons abîmées, étais posés sous la dalle.'],
+    'c01-clinic-earthworks': ['Terrassement à la pelle mécanique, relevé des niveaux avec le géomètre.'],
+    'f01-excavation': ['Fouilles en rigole ouvertes sur l’axe {axis}, cordeaux en place.', 'Fouilles reprises à la pelle, fond nettoyé sur l’axe {axis}.'],
+    'f02-rebar-footings': ['Ferraillage des semelles posé dans les fouilles, attentes des poteaux en place.', 'Nappes des semelles posées sur l’axe {axis}, enrobage à contrôler avant coulage.'],
+    'f03-footing-pour': ['Coulage des semelles à la bétonnière, {m3} m³, éprouvettes prélevées.'],
+    'f04-ground-beam': ['Longrines coffrées autour du rez-de-chaussée, coulage prévu demain matin.'],
+    'e01-block-walls': ['Élévation des murs en agglos, deux rangs montés au niveau et à la règle.', 'Murs du rez-de-chaussée montés en agglos sur l’axe {axis}.'],
+    'e02-column-formwork': ['Poteaux coffrés et étayés, coulage prévu demain.'],
+    'e03-slab-formwork': ['Coffrage du plancher étayé, hourdis posés, ferraillage en cours.'],
+    'e04-slab-pour': ['Dalle coulée à la pompe, {m3} m³, cure à l’eau lancée.'],
+    'e05-villa-frame': ['Murs de l’étage montés jusqu’aux chaînages, la toiture reste à faire.'],
+    'i01-building-r4-frame': ['Structure du R+3 coulée, échafaudages en place côté rue.'],
+    'i02-r4-rebar-columns': ['Attentes des poteaux du niveau suivant posées, agglos approvisionnés sur la dalle.'],
+    't01-steel-frame': ['Montage de la charpente métallique à la grue, {n} portiques posés.'],
+    't02-roof-sheets': ['Pose des tôles bac acier sur la charpente métallique, une travée de plus couverte.'],
+    't03-timber-roof': ['Charpente bois posée sur {n} fermes, contrôle des fixations.'],
+    's01-school-facade': ['Peinture des façades terminée, menuiseries posées côté cour.'],
+    's02-plastering': ['Enduit des murs intérieurs en cours, {n} pièces terminées.'],
+    's03-tiling': ['Carrelage posé dans {n} pièces, joints demain.'],
+    's04-painting': ['Peinture première couche sur les murs intérieurs.'],
+    's05-aluminium-windows': ['Pose des fenêtres aluminium, réglage au niveau.'],
+    'b01-office-renovated': ['Plateau terminé : carrelage, faux plafond, fenêtres et éclairage posés.'],
+    'v01-duplex-stopped': ['Structure en attente : poteaux et murs de l’étage arrêtés, chantier sécurisé.'],
+    'w01-drilling-rig': ['Forage en cours avec la foreuse, tubage préparé.'],
+    'w02-water-tower': ['Château d’eau monté, pompe manuelle posée sur la dalle.'],
+  };
   const fill = (text: string) => text
     .replace('{axis}', pick(['A', 'B', 'C', 'D', '1', '2', '3', '4']))
     .replace('{n}', String(between(2, 8)))
     .replace('{m3}', String(between(4, 32)))
     .replace('{pct}', String(between(3, 9) * 10))
     .replace('{side}', pick(['rue', 'cour', 'nord', 'sud']));
-  const WEATHER = ['Forte pluie le matin, reprise à 11 h.', 'Pluie l’après-midi, bâchage des agglos.', 'Chaleur, arrosage du béton deux fois.'];
 
   interface Made { id: string; site: string; offset: number; phaseIndex: number; progress: number | null; status: 'pending' | 'validated' | 'rejected' }
   const reports: Made[] = [];
@@ -260,15 +287,14 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
       const recent = -offset <= 3 && site.status !== 'done';
       // A report still to validate moves the phase forward from where it is validated.
       const progress = recent ? Math.min(100, Math.ceil((target + 1) / 5) * 5) : Math.min(target, Math.max(5, Math.round((target * share) / 5) * 5));
-      const pool = site.photos[phaseIndex]?.length ? site.photos[phaseIndex]! : site.photos.flat();
-      const weather = rnd() < 0.12;
-      let base = pick(NOTES[phaseIndex]!);
-      if (base === lastNote[site.code]) base = pick(NOTES[phaseIndex]!.filter((item) => item !== base));
-      lastNote[site.code] = base;
-      const note = `${fill(base)}${weather ? ` ${pick(WEATHER)}` : ''}`;
+      const pool = recent && site.recentPhotos ? site.recentPhotos : site.photos[phaseIndex]?.length ? site.photos[phaseIndex]! : site.photos.flat();
+      // One photo per report, and the note says what that photo shows.
+      let photo = pool.length ? pick(pool) : null;
+      if (photo && pool.length > 1 && photo === lastNote[site.code]) photo = pick(pool.filter((item) => item !== photo));
+      if (photo) lastNote[site.code] = photo;
+      const note = photo && PHOTO_NOTES[photo] ? fill(pick(PHOTO_NOTES[photo]!)) : null;
       const id = randomUUID();
-      const count = pool.length ? between(1, Math.min(3, pool.length)) : 0;
-      const chosen = [...pool].sort(() => rnd() - 0.5).slice(0, count);
+      const chosen = photo ? [photo] : [];
       const takenAt = at(offset, between(8, 16), between(0, 59));
       await core.submitReport(app, actors[site.lead], {
         id, projectId: ids[site.code], phaseId: phaseIds[site.code]![phaseIndex], progressPct: progress, note, takenAt,
@@ -280,19 +306,45 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
       offset += between(...site.reportEvery);
     }
   }
+  // Spec 094: one report still to validate carries an imprévu, so the inbox shows a decision first.
+  const crackReport = randomUUID();
+  {
+    const site = SITES.find((candidate) => candidate.code === 'KC-02')!;
+    const takenAt = at(-1, 9, 40);
+    await core.submitReport(app, actors[site.lead], {
+      id: crackReport, projectId: ids[site.code], phaseId: phaseIds[site.code]![2], progressPct: site.progress[2], takenAt,
+      note: 'Fissure diagonale sur un mur du R+2, côté cage d’escalier, mesurée au mètre. Je n’avance pas le gros œuvre avant l’avis du bureau.',
+      latitude: site.lat, longitude: site.lng,
+      photos: [{ id: randomUUID(), storageKey: photoKey['i03-crack-incident'], mediaType: 'image/webp', sizeBytes: photoSize('i03-crack-incident'), latitude: site.lat, longitude: site.lng, takenAt }],
+    });
+    reports.push({ id: crackReport, site: site.code, offset: -1, phaseIndex: 2, progress: site.progress[2] ?? null, status: 'pending' });
+  }
+  // Spec 094: one recent report of the school is sent back, so the site lead's phone shows an office request.
+  const sentBack = reports.filter((item) => item.site === 'KC-03').sort((a, b) => a.offset - b.offset).at(-1);
+  if (sentBack) sentBack.status = 'rejected';
   // Reviews in date order, so validated progress ends where the site really is.
   for (const report of reports.sort((a, b) => a.offset - b.offset)) {
     const site = SITES.find((item) => item.code === report.site)!;
     if (report.status === 'pending') continue;
     await core.reviewReport(app, actors[site.engineer], report.id, report.status === 'validated'
       ? { decision: 'validated' }
-      : { decision: 'rejected', note: 'Photos floues et avancement à vérifier : merci de refaire le rapport.' });
+      : { decision: 'rejected', note: report === sentBack ? 'L’avancement proposé ne se voit pas sur la photo : prenez la salle entière, de face.' : 'Photos floues et avancement à vérifier : merci de refaire le rapport.' });
   }
   await owner.query(
     `update site_report set created_at = taken_at, reviewed_at = case when reviewed_at is not null then taken_at + interval '20 hours' end where org_id = $1`, [orgId]);
   // Validated progress = where each site really is (phases already passed are complete).
   for (const site of SITES) {
     for (const [index, phaseId] of phaseIds[site.code]!.entries()) await core.updatePhase(app, boss, phaseId, { progressPct: site.progress[index] ?? 0 });
+  }
+  // Spec 094: what Struo read on the photos of the reports still to validate (kept readings, see demo-readings.ts).
+  const readings = loadReadings();
+  for (const report of reports.filter((item) => item.status === 'pending')) {
+    const site = SITES.find((item) => item.code === report.site)!;
+    const job = { ...actors[site.lead], door: 'job' as const };
+    const context = await core.reportReadingContext(app, job, report.id);
+    const keys = (await owner.query<{ storage_key: string }>('select storage_key from report_photo where report_id = $1', [report.id])).rows.map((row) => row.storage_key);
+    const cached = context && keys.length ? readings[readingKey(context, keys)] : undefined;
+    if (cached) await core.setReportReading(app, job, report.id, { status: 'done', model: cached.model, reading: cached });
   }
   log(`reports: ${reports.length} (${reports.filter((item) => item.status === 'pending').length} to validate)`);
 
@@ -376,13 +428,13 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
 
   // ---------------------------------------------------------------- expenses
   const SUPPLIERS = {
-    materials: [['Ciment CPJ 45', 'Cimenterie du Golfe', 'sacs', 5_500], ['Fer à béton HA 8/10/12', 'Quincaillerie Centrale', 'tonnes', 620_000], ['Agglos de 15', 'Briqueterie du Nord', 'unités', 350],
-      ['Sable lagunaire', 'Carrière Aképé', 'voyages', 95_000], ['Gravier 5/15', 'Carrière Aképé', 'voyages', 165_000], ['Bois de coffrage', 'Scierie du Port', 'lots', 240_000]],
+    materials: [['Ciment CPJ 45', 'Cimenterie Nationale', 'sacs', 5_500], ['Fer à béton HA 8/10/12', 'Quincaillerie Centrale', 'tonnes', 620_000], ['Agglos de 15', 'Briqueterie du Nord', 'unités', 350],
+      ['Sable lagunaire', 'Carrière du Plateau', 'voyages', 95_000], ['Gravier 5/15', 'Carrière du Plateau', 'voyages', 165_000], ['Bois de coffrage', 'Scierie du Port', 'lots', 240_000]],
     labour: [['Équipe maçons', 'Tâcherons', 'semaines', 420_000], ['Ferrailleurs', 'Tâcherons', 'semaines', 260_000], ['Manœuvres', 'Tâcherons', 'semaines', 180_000]],
     equipment: [['Location bétonnière', 'Loc-Matériel Pro', 'jours', 25_000], ['Pompe à béton', 'Béton Express', 'coulages', 350_000], ['Location étais', 'Loc-Matériel Pro', 'semaines', 85_000]],
     transport: [['Transport matériaux', 'Transport Plateaux', 'rotations', 45_000]],
-    subcontracting: [['Électricité', 'Elec Pro Services', 'lot', 0], ['Plomberie', 'Hydro Services', 'lot', 0], ['Étanchéité', 'Etanch Plus', 'lot', 0], ['Charpente métallique', 'Métal Afrique', 'lot', 0]],
-    fees: [['Bureau de contrôle', 'Veritas Afrique de l’Ouest', 'visite', 150_000], ['Laboratoire béton', 'LNBTP', 'essais', 60_000]],
+    subcontracting: [['Électricité', 'Elec Pro Services', 'lot', 0], ['Plomberie', 'Hydro Services', 'lot', 0], ['Étanchéité', 'Etanch Plus', 'lot', 0], ['Charpente métallique', 'Métal Distribution', 'lot', 0]],
+    fees: [['Bureau de contrôle', 'Contrôle Bâtiment Conseil', 'visite', 150_000], ['Laboratoire béton', 'LNBTP', 'essais', 60_000]],
   } as const;
   const SPENT_RATIO: Record<string, number> = { 'KC-01': 0.72, 'KC-02': 1.06, 'KC-03': 0.7, 'KC-04': 0.74, 'KC-05': 0.62, 'KC-06': 0.71, 'KC-07': 0.95, 'KC-08': 0.69 };
   let expenseCount = 0;
@@ -479,29 +531,29 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   type IncidentSpec = { code: string; kind: (typeof core.INCIDENT_KINDS)[number]; priority: (typeof core.PRIORITIES)[number]; text: string; offset: number; by: Person;
     status?: 'open' | 'in_progress' | 'resolved'; decision?: string; action?: string; assignee?: Person; due?: number; impact?: number; resolution?: string; photo?: string };
   const INCIDENTS: IncidentSpec[] = [
-    { code: 'KC-02', kind: 'defect', priority: 'critical', text: 'Fissure diagonale sur un mur d’agglos du R+2, côté cage d’escalier.', offset: -2, by: 'yao', status: 'in_progress',
-      decision: 'Expertise', action: 'Pose de témoins en plâtre, visite du bureau de contrôle jeudi.', assignee: 'jean', due: 3, impact: 4, photo: 'i03-crack-incident' },
+    { code: 'KC-02', kind: 'defect', priority: 'critical', text: 'Fissure diagonale sur un mur d’agglos du R+2, côté cage d’escalier.', offset: -1, by: 'yao', status: 'in_progress',
+      decision: 'control', action: 'Pose de témoins en plâtre, visite du bureau de contrôle jeudi.', assignee: 'jean', due: 3, impact: 4, photo: 'i03-crack-incident' },
     { code: 'KC-02', kind: 'material_delay', priority: 'important', text: 'Fer HA 12 en rupture chez le fournisseur : 4 tonnes manquantes pour le plancher R+3.', offset: -9, by: 'yao', status: 'in_progress',
-      decision: 'Changer de fournisseur', action: 'Commande passée chez Métal Afrique, livraison annoncée sous 5 jours.', assignee: 'afi', due: 2, impact: 10 },
+      decision: 'other', action: 'Commande passée chez Métal Distribution, livraison annoncée sous 5 jours.', assignee: 'afi', due: 2, impact: 10 },
     { code: 'KC-05', kind: 'weather', priority: 'important', text: 'Fouilles inondées après les pluies de la nuit, 40 cm d’eau.', offset: -4, by: 'yao', status: 'in_progress',
-      decision: 'Pompage', action: 'Motopompe louée, reprise des fouilles après assèchement.', assignee: 'yao', due: 1, impact: 6, photo: 'i04-rain-water' },
+      decision: 'other', action: 'Motopompe louée, reprise des fouilles après assèchement.', assignee: 'yao', due: 1, impact: 6, photo: 'i04-rain-water' },
     { code: 'KC-05', kind: 'other', priority: 'info', text: 'Le voisin demande que la clôture provisoire soit reculée de 50 cm.', offset: -1, by: 'yao' },
     { code: 'KC-01', kind: 'equipment', priority: 'important', text: 'Bétonnière en panne (moteur), coulage des poteaux de l’étage reporté.', offset: -1, by: 'komi' },
     { code: 'KC-03', kind: 'defect', priority: 'info', text: 'Quelques carreaux fissurés dans la salle 4 à remplacer.', offset: -3, by: 'komi', status: 'open', assignee: 'komi', due: 5 },
     { code: 'KC-04', kind: 'accident', priority: 'critical', text: 'Ouvrier blessé à la main (coupure) lors de la pose des tôles. Soigné au dispensaire, arrêt 3 jours.', offset: -15, by: 'edem', status: 'resolved',
-      decision: 'Rappel sécurité', action: 'Gants obligatoires, causerie sécurité tous les lundis.', assignee: 'edem', resolution: 'Ouvrier de retour, causerie faite le lundi suivant.' },
+      decision: 'other', action: 'Gants obligatoires, causerie sécurité tous les lundis.', assignee: 'edem', resolution: 'Ouvrier de retour, causerie faite le lundi suivant.' },
     { code: 'KC-04', kind: 'material_delay', priority: 'important', text: 'Retard de livraison des tôles bac acier (bateau en attente au port).', offset: -28, by: 'edem', status: 'resolved',
-      decision: 'Attendre', action: 'Suivi quotidien avec le transitaire.', assignee: 'afi', impact: 8, resolution: 'Tôles livrées, pose reprise.' },
+      decision: 'wait', action: 'Suivi quotidien avec le transitaire.', assignee: 'afi', impact: 8, resolution: 'Tôles livrées, pose reprise.' },
     { code: 'KC-01', kind: 'weather', priority: 'info', text: 'Pluie toute la matinée, arrêt du chantier jusqu’à 13 h.', offset: -17, by: 'komi', status: 'resolved', resolution: 'Reprise l’après-midi.' },
     { code: 'KC-07', kind: 'other', priority: 'critical', text: 'Chantier arrêté sur décision de la direction : situations n°2 et n°3 impayées.', offset: -40, by: 'komi', status: 'open',
-      decision: 'Suspension', action: 'Gardiennage maintenu, matériel rapatrié au dépôt.', assignee: 'afi' },
+      decision: 'other', action: 'Gardiennage maintenu, matériel rapatrié au dépôt.', assignee: 'afi' },
     { code: 'KC-03', kind: 'material_delay', priority: 'important', text: 'Menuiseries alu livrées avec 2 châssis aux mauvaises dimensions.', offset: -20, by: 'komi', status: 'resolved',
-      decision: 'Retour fournisseur', action: 'Châssis repris, refabrication 10 jours.', assignee: 'jean', impact: 3, resolution: 'Châssis conformes posés.' },
+      decision: 'redo', action: 'Châssis repris, refabrication 10 jours.', assignee: 'jean', impact: 3, resolution: 'Châssis conformes posés.' },
     { code: 'KC-02', kind: 'equipment', priority: 'info', text: 'Grue à tour : contrôle périodique à prévoir avant fin du mois.', offset: -6, by: 'yao', status: 'open', assignee: 'jean', due: 12 },
   ];
   for (const spec of INCIDENTS) {
     const id = randomUUID();
-    await core.reportIncident(app, actors[spec.by], { id, projectId: ids[spec.code], kind: spec.kind, priority: spec.priority, description: spec.text });
+    await core.reportIncident(app, actors[spec.by], { id, projectId: ids[spec.code], reportId: spec.photo === 'i03-crack-incident' ? crackReport : null, kind: spec.kind, priority: spec.priority, description: spec.text });
     await owner.query('update incident set created_at = $2 where id = $1', [id, at(spec.offset, between(8, 16))]);
     if (spec.status || spec.assignee) {
       await core.updateIncident(app, actors.jean, id, {
@@ -515,18 +567,18 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
 
   // ---------------------------------------------------------------- deliveries and signatures
   const DELIVERIES: [string, string, string, number, string, string, number, 'conform' | 'reserve', string | null][] = [
-    ['KC-01', 'Cimenterie du Golfe', 'Ciment CPJ 45', 200, 'sacs', 'd01-cement-delivery', -24, 'conform', null],
+    ['KC-01', 'Cimenterie Nationale', 'Ciment CPJ 45', 200, 'sacs', 'd01-cement-delivery', -24, 'conform', null],
     ['KC-01', 'Quincaillerie Centrale', 'Fer HA 10 et HA 12', 2.5, 'tonnes', 'd02-rebar-delivery', -32, 'conform', null],
-    ['KC-01', 'Carrière Aképé', 'Sable lagunaire', 3, 'voyages', 'd03-sand-gravel', -9, 'conform', null],
-    ['KC-02', 'Cimenterie du Golfe', 'Ciment CPJ 45', 600, 'sacs', 'd01-cement-delivery', -5, 'reserve', '12 sacs déchirés, refusés.'],
-    ['KC-02', 'Métal Afrique', 'Fer HA 12', 4, 'tonnes', 'd02-rebar-delivery', -1, 'conform', null],
-    ['KC-02', 'Carrière Aképé', 'Gravier 5/15', 6, 'voyages', 'd03-sand-gravel', -14, 'conform', null],
-    ['KC-02', 'Cimenterie du Golfe', 'Ciment CPJ 45', 500, 'sacs', 'd01-cement-delivery', -37, 'conform', null],
+    ['KC-01', 'Carrière du Plateau', 'Sable lagunaire', 3, 'voyages', 'd03-sand-gravel', -9, 'conform', null],
+    ['KC-02', 'Cimenterie Nationale', 'Ciment CPJ 45', 600, 'sacs', 'd01-cement-delivery', -5, 'reserve', '12 sacs déchirés, refusés.'],
+    ['KC-02', 'Métal Distribution', 'Fer HA 12', 4, 'tonnes', 'd02-rebar-delivery', -1, 'conform', null],
+    ['KC-02', 'Carrière du Plateau', 'Gravier 5/15', 6, 'voyages', 'd03-sand-gravel', -14, 'conform', null],
+    ['KC-02', 'Cimenterie Nationale', 'Ciment CPJ 45', 500, 'sacs', 'd01-cement-delivery', -37, 'conform', null],
     ['KC-03', 'Céramique Plus', 'Carrelage 40×40 grès', 380, 'm²', 'd03-sand-gravel', -18, 'conform', null],
     ['KC-03', 'Alu Concept', 'Châssis aluminium', 24, 'unités', 'd02-rebar-delivery', -21, 'reserve', '2 châssis aux mauvaises dimensions.'],
-    ['KC-04', 'Métal Afrique', 'Tôles bac acier 0,45', 1800, 'm²', 'd02-rebar-delivery', -26, 'conform', null],
-    ['KC-04', 'Cimenterie du Golfe', 'Ciment CPJ 45', 300, 'sacs', 'd01-cement-delivery', -60, 'conform', null],
-    ['KC-05', 'Carrière Aképé', 'Sable et gravier', 4, 'voyages', 'd03-sand-gravel', -6, 'conform', null],
+    ['KC-04', 'Métal Distribution', 'Tôles bac acier 0,45', 1800, 'm²', 'd02-rebar-delivery', -26, 'conform', null],
+    ['KC-04', 'Cimenterie Nationale', 'Ciment CPJ 45', 300, 'sacs', 'd01-cement-delivery', -60, 'conform', null],
+    ['KC-05', 'Carrière du Plateau', 'Sable et gravier', 4, 'voyages', 'd03-sand-gravel', -6, 'conform', null],
     ['KC-05', 'Quincaillerie Centrale', 'Fer HA 8/10/12', 3, 'tonnes', 'd02-rebar-delivery', -3, 'conform', null],
   ];
   for (const [code, supplier, item, quantity, unit, photo, offset, verdict, note] of DELIVERIES) {
@@ -553,7 +605,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     ['KC-01', 'PV de réception des fondations', 'M. Kodjo Amegah', 'Maître d’ouvrage', -116, 'milestone'],
     ['KC-03', 'PV de réception des fondations', 'M. Yawo Gbadoe', 'Service technique, mairie', -168, 'milestone'],
     ['KC-02', 'PV de visite du bureau de contrôle', 'Ing. Afiwa Sossou', 'Bureau de contrôle', -48, 'pv'],
-    ['KC-04', 'PV de réception du dallage', 'M. Pierre Agbodjan', 'Responsable travaux, Logistique du Golfe', -92, 'pv'],
+    ['KC-04', 'PV de réception du dallage', 'M. Pierre Agbodjan', 'Responsable travaux, Logistique Portuaire', -92, 'pv'],
   ];
   for (const [code, title, signer, role, offset, kind] of PVS) {
     const id = randomUUID();
@@ -603,7 +655,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
       ['afi', 'Madame, nous sommes contraints de suspendre le chantier faute de paiement des situations n°2 et n°3.', -40],
       ['client', 'Je comprends, j’attends le déblocage de mon prêt. Je vous tiens informée.', -33],
     ] },
-    { code: 'KC-04', contact: 'Pierre Agbodjan', email: 'achats@logistique-golfe.example.test', phone: '22 27 33 90', opened: -140, thread: [
+    { code: 'KC-04', contact: 'Pierre Agbodjan', email: 'achats@logistique-portuaire.example.test', phone: '22 27 33 90', opened: -140, thread: [
       ['client', 'Pouvez-vous nous envoyer le planning de pose de la couverture ?', -8],
       ['jean', 'Le planning est à jour dans votre espace, onglet Planning. Fin de couverture prévue dans 25 jours.', -8],
     ] },
@@ -728,7 +780,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     await core.updateClientReportDraft(app, actors.jean, sent.id, {
       note: 'Les gouttières sont posées côté nord ; la couverture avance comme prévu.',
       sections: {
-        summary: 'Une bonne semaine sur votre chantier : la couverture avance comme prévu et les gouttières côté nord sont posées. Les intempéries n’ont pas ralenti l’équipe.',
+        summary: 'Les murs de l’étage sont montés jusqu’aux chaînages. La bétonnière est en panne : le coulage des poteaux de l’étage est reporté, nous vous donnons la nouvelle date dès la réparation. La toiture n’a pas commencé.',
         done: ['Pose des tuiles sur le pan nord.', 'Pose des gouttières et des descentes d’eau côté nord.', 'Vérification de l’étanchéité après la pluie de jeudi : rien à signaler.'].join('\n'),
         next: 'La couverture du pan sud, puis la pose des menuiseries extérieures.',
         ask: '',
@@ -778,7 +830,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     ['KC-02', 'Électricité Lumière SARL', 'Électricien', 4_800_000, 35, 1_200_000],
     ['KC-02', 'Tâcheron Akouété (étanchéité)', 'Étanchéité', 1_500_000, 0, 0],
     ['KC-01', 'Plomberie Agbo', 'Plombier', 2_200_000, 60, 1_100_000],
-    ['KC-05', 'Climatisation Golfe Froid', 'Frigoriste', 6_500_000, 20, 1_950_000],
+    ['KC-05', 'Climatisation Froid Plus', 'Frigoriste', 6_500_000, 20, 1_950_000],
   ];
   for (const [site, name, trade, agreed, progress, paid] of SUBS) {
     if (!ids[site]) continue;

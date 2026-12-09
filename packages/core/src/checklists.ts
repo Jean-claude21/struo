@@ -94,7 +94,8 @@ export async function submitChecklist(db: Db, actor: Actor, input: unknown): Pro
       : false;
     if (created && missed.length && quality) {
       const incidentId = randomUUID();
-      const description = `${data.name} : ${missed.map((item) => item.label).join(' ; ')}`.slice(0, 2000);
+      // Said as what happened: these points were not ticked (the labels themselves read as good news).
+      const description = `Checklist « ${data.name} », points non cochés : ${missed.map((item) => item.label).join(' ; ')}`.slice(0, 2000);
       await tx.query(
         `insert into incident (id, org_id, project_id, kind, priority, description, created_by) values ($1, $2, $3, 'defect', 'important', $4, $5)`,
         [incidentId, actor.orgId, data.projectId, description, actor.userId]);

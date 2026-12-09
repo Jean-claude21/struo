@@ -1,4 +1,5 @@
 import { can, sees } from '@struo/core/permissions';
+import { SitePlace, placeFrom } from '@/components/SitePlace.tsx';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { DocumentDialog, ExpenseDialog, InvoiceDialog, MilestoneDialog, PaymentDialog, ReminderDialog, ReportCard } from '@/components/forms.tsx';
@@ -392,7 +393,7 @@ function ProjectEdit({ data }: { data: Data }) {
                 id: project.id,
                 patch: {
                   name: v.name, code: v.code, status: v.status, typeId: v.typeId || null, clientId: v.clientId || null, managerId: v.managerId || null,
-                  location: v.location || null, startDate: v.startDate || null, endDate: v.endDate || null, budgetMinor, description: v.description || null,
+                  location: v.location || null, ...placeFrom(v), startDate: v.startDate || null, endDate: v.endDate || null, budgetMinor, description: v.description || null,
                 },
               },
             }),
@@ -451,6 +452,7 @@ function ProjectEdit({ data }: { data: Data }) {
           <Field label={t('projects.location')}>
             <input name="location" defaultValue={project.location ?? ''} />
           </Field>
+          <div className="span-all"><SitePlace initial={project.latitude !== null && project.longitude !== null ? { latitude: project.latitude, longitude: project.longitude } : null} /></div>
           <Field label={t('projects.start')}>
             <input name="startDate" type="date" defaultValue={project.startDate ?? ''} />
           </Field>

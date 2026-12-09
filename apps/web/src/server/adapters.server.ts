@@ -347,6 +347,40 @@ export function createDocumentReader(env: Env): DocumentReader {
   const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 300) : null);
   return {
     configured: Boolean(env.OPENAI_API_KEY),
+    model: env.OPENAI_MODEL,
+    async readSitePhotos(images, context, locale) {
+      if (!env.OPENAI_API_KEY) throw new Error('reader not configured');
+      const instructions = locale === 'en'
+        ? 'You help a civil engineer review a field report from a building site. Look at the photos and answer JSON only with keys: seen (one or two short sentences: what the photos clearly show of the work), notSeen (one short sentence: what someone would need to see to confirm the proposed progress but is not in the photos, or null), supports ("yes" | "partly" | "no" | "unknown": do the photos back the proposed progress?). Describe only what is visible. Never guess a quantity, a date or a name. Plain words, no Markdown.'
+        : 'Tu aides un ingénieur à relire le rapport d’un chef de chantier. Regarde les photos et réponds uniquement en JSON avec les clés : seen (une ou deux phrases courtes : ce que les photos montrent clairement de l’ouvrage), notSeen (une phrase courte : ce qu’il faudrait voir pour confirmer l’avancement proposé et qui n’est pas sur les photos, ou null), supports ("yes" | "partly" | "no" | "unknown" : les photos appuient-elles l’avancement proposé ?). Décris seulement ce qui est visible. Ne devine jamais une quantité, une date ou un nom. Mots simples, sans Markdown.';
+      const proposal = context.phase
+        ? (locale === 'en' ? `Proposed: phase « ${context.phase} » from ${context.from ?? '?'} % to ${context.to ?? '?'} %.` : `Proposé : phase « ${context.phase} » de ${context.from ?? '?'} % à ${context.to ?? '?'} %.`)
+        : (locale === 'en' ? 'No progress proposed.' : 'Aucun avancement proposé.');
+      const note = context.note ? `${locale === 'en' ? 'Site lead note' : 'Note du chef'} : ${context.note.slice(0, 800)}` : '';
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: env.OPENAI_MODEL,
+          temperature: 0,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: instructions },
+            { role: 'user', content: [
+              { type: 'text', text: `${proposal}\n${note}` },
+              ...images.slice(0, 4).map((image) => ({ type: 'image_url', image_url: { url: `data:${image.mediaType};base64,${Buffer.from(image.body).toString('base64')}`, detail: 'low' } })),
+            ] },
+          ],
+        }),
+      });
+      if (!response.ok) throw new Error(`reader ${response.status}`);
+      const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+      const parsed = JSON.parse(body.choices?.[0]?.message?.content ?? '{}') as Record<string, unknown>;
+      const seen = clean(parsed.seen);
+      if (!seen) throw new Error('reader: empty reading');
+      const supports = ['yes', 'partly', 'no', 'unknown'].includes(String(parsed.supports)) ? parsed.supports as 'yes' : 'unknown';
+      return { seen, notSeen: clean(parsed.notSeen), supports };
+    },
     async readDeliveryNote(image, locale) {
       if (!env.OPENAI_API_KEY) throw new Error('reader not configured');
       const dataUrl = `data:${image.mediaType};base64,${Buffer.from(image.body).toString('base64')}`;

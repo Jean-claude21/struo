@@ -48,7 +48,9 @@ export const Route = createFileRoute('/api/field/snapshot')({
               rainLimit: RAIN_LIMIT,
               scanAvailable: reader.configured,
               // What to redo: this person's reports rejected in the last 14 days, the 3 latest.
-              toFix: reports.filter((report) => report.authorId === actor.userId && Date.now() - new Date(report.takenAt).getTime() < 14 * 86_400_000)
+              toFix: reports.filter((report) => report.authorId === actor.userId && Date.now() - new Date(report.takenAt).getTime() < 14 * 86_400_000
+                // Spec 094: once a newer report is sent on the site, the one sent back is done with.
+                && snapshot.projects.some((project) => project.lastReport?.id === report.id))
                 .slice(0, 3).map((report) => ({
                 id: report.id, projectCode: report.projectCode, note: report.note, reviewNote: report.reviewNote, takenAt: report.takenAt,
               })),

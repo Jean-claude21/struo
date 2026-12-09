@@ -7,6 +7,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CalendarClock, Check, FileCheck2, FileText, Loader2, PiggyBank, Plus, Send, Trash2, Type } from 'lucide-react';
 import { Modal, PageHeader, Panel, StatusChip, useToast } from '@/components/kit.tsx';
+import { PaymentDialog, ReminderDialog } from '@/components/forms.tsx';
 import { DateText, formatMoney, parseMoney } from '@/components/ui.tsx';
 import { formatDate } from '@/components/ui.tsx';
 import { deleteDraftInvoice, getInvoiceEditor, issueInvoice, saveDraftInvoice } from '@/features/office/server.ts';
@@ -104,6 +105,8 @@ function InvoiceEditor() {
     ...edit.adjustments.map((item) => [`− ${item.label}`, item.amountMinor] as [string, number]),
     [t('finance.net'), edit.netMinor, true],
   ];
+
+  if (!draft && loaded.follow) return <IssuedInvoice invoice={edit} follow={loaded.follow} role={loaded.role} channels={loaded.channels} totals={totals} />;
 
   return (
     <div className="stack loose">
@@ -286,3 +289,112 @@ const pickTotals = (fresh: Edit) => ({
   amountMinor: fresh.amountMinor, vatMinor: fresh.vatMinor, totalMinor: fresh.totalMinor, retentionMinor: fresh.retentionMinor,
   deductionMinor: fresh.deductionMinor, otherDeductionsMinor: fresh.otherDeductionsMinor, netMinor: fresh.netMinor,
 });
+
+// ---------------------------------------------------------------- an issued invoice (spec 095)
+
+type Loaded = Awaited<ReturnType<typeof getInvoiceEditor>>;
+
+/**
+ * An issued invoice is frozen: it is read and followed, never edited. The head sentence says what
+ * remains and since when; one filled action (remind when late, else record a payment); the detail,
+ * the payments received and the reminders sent. Amounts come from the server.
+ */
+function IssuedInvoice({ invoice, follow, role, channels, totals }: {
+  invoice: Edit; follow: NonNullable<Loaded['follow']>; role: string; channels: Loaded['channels']; totals: [string, number, boolean?][];
+}) {
+  const { t, locale } = useI18n();
+  const router = useRouter();
+  const money = (minor: number) => formatMoney(locale, minor, invoice.currencyCode);
+  const { row, payments } = follow;
+  const canWrite = can(role as never, 'finance.write');
+  const late = row.balanceMinor > 0 && row.overdueDays > 0;
+  const paidPct = row.netMinor > 0 ? Math.min(100, Math.round((row.paidMinor / row.netMinor) * 100)) : 0;
+  const head = row.balanceMinor <= 0
+    ? <b>{t('invx.headPaid')}</b>
+    : late
+      ? <><b className="is-hot">{t('invx.headLate', { amount: money(row.balanceMinor), days: row.overdueDays })}</b>{row.paidMinor ? ` ${t('invx.alreadyPaid', { amount: money(row.paidMinor) })}` : ''}</>
+      : <><b>{t('invx.headOpen', { amount: money(row.balanceMinor), date: formatDate(locale, row.dueOn) })}</b>{row.paidMinor ? ` ${t('invx.alreadyPaid', { amount: money(row.paidMinor) })}` : ''}</>;
+  const lines = invoice.lines.length ? invoice.lines : null;
+  const detailed = Boolean(lines?.some((line) => line.kind !== 'text'));
+  const refs: [string, string][] = [
+    ...(invoice.contractRef ? [[t('inv.contractRef'), invoice.contractRef] as [string, string]] : []),
+    ...(invoice.orderRef ? [[t('inv.orderRef'), invoice.orderRef] as [string, string]] : []),
+    ...invoice.extraFields.filter((field) => field.label.trim()).map((field) => [field.label, field.value] as [string, string]),
+  ];
+  const reload = () => { void router.invalidate(); };
+  return (
+    <div className="stack loose">
+      <PageHeader title={invoice.number}
+        text={<span className="row tight"><StatusChip shape={row.balanceMinor <= 0 ? 'done' : late ? 'late' : 'progress'} label={t(row.balanceMinor <= 0 ? 'invx.paid' : late ? 'invx.late' : 'invx.open')} />
+          <Link to="/app/projects/$projectId" params={{ projectId: invoice.projectId }}>{invoice.projectCode} · {invoice.projectName}</Link>{invoice.clientName ? ` · ${invoice.clientName}` : ''}</span>}>
+        <a className="btn secondary" href={`/print/invoice/${invoice.id}`} target="_blank" rel="noreferrer"><FileText size={16} />{t('inv.preview')}</a>
+        {canWrite && row.balanceMinor > 0 && late ? <ReminderDialog invoiceId={invoice.id} channels={channels} reminders={row.reminders} primary regular /> : null}
+        {canWrite && row.balanceMinor > 0 ? (
+          <PaymentDialog primary={!late} currency={invoice.currencyCode} projectId={invoice.projectId} presetInvoiceId={invoice.id} onDone={reload}
+              invoices={[{ id: invoice.id, number: invoice.number ?? '', projectId: invoice.projectId, balanceMinor: row.balanceMinor, status: row.status }]} />
+        ) : null}
+      </PageHeader>
+      <p className="mn-phrase ix-head">{head}</p>
+
+      <div className="inv-layout">
+        <div className="stack">
+          <Panel title={t('invx.detail')} sub={`${t(`finance.kinds.${invoice.kind}` as never)} · ${t('finance.issuedOn')} ${formatDate(locale, invoice.issuedOn)} · ${t('finance.dueOn')} ${formatDate(locale, invoice.dueOn)}`} flush>
+            <div className="table-wrap">
+              <table className="ix-lines">
+                <thead><tr><th>{t('inv.designation')}</th>{detailed ? <><th className="right ix-mid">{t('inv.qtyOrContract')}</th><th className="right ix-mid">{t('inv.priceOrPct')}</th></> : null}<th className="right">{t('inv.amount')}</th></tr></thead>
+                <tbody>
+                  {lines ? lines.map((line) => (
+                    <tr key={line.id} className={`k-${line.kind}`}>
+                      <td>{line.kind === 'text' ? <b>{line.designation}</b> : line.designation}</td>
+                      {detailed ? <><td className="right num ix-mid">{line.kind === 'item' ? `${qtyText(line.quantityMilli)} ${line.unit ?? ''}` : line.kind === 'progress' ? money(line.contractMinor) : ''}</td>
+                      <td className="right num ix-mid">{line.kind === 'item' ? money(line.unitPriceMinor) : line.kind === 'progress' ? `${pctText(line.cumulativeBps)} %` : ''}</td></> : null}
+                      <td className="right num"><b>{line.kind === 'text' ? '' : money(line.amountMinor)}</b></td>
+                    </tr>
+                  )) : (
+                    <tr><td>{invoice.label ?? t(`finance.kinds.${invoice.kind}` as never)}</td><td className="right num"><b>{money(invoice.amountMinor)}</b></td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <dl className="ix-totals">
+              {totals.map(([label, value, strong], index) => (
+                <div key={index} className={strong ? 'is-strong' : undefined}><dt>{label}</dt><dd className="num">{money(value)}</dd></div>
+              ))}
+            </dl>
+          </Panel>
+          {refs.length || invoice.notes || invoice.terms ? (
+            <Panel title={t('invx.refs')}>
+              <dl className="ix-refs">
+                {refs.map(([label, value], index) => <div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}
+                {invoice.notes ? <div><dt>{t('inv.notes')}</dt><dd>{invoice.notes}</dd></div> : null}
+                {invoice.terms ? <div><dt>{t('inv.terms')}</dt><dd>{invoice.terms}</dd></div> : null}
+              </dl>
+            </Panel>
+          ) : null}
+        </div>
+
+        <aside className="stack inv-side">
+          <Panel title={t('invx.payments')} sub={t('invx.paidOf', { paid: money(row.paidMinor), net: money(row.netMinor) })}>
+            <div className="ix-bar" role="img" aria-label={t('invx.paidOf', { paid: money(row.paidMinor), net: money(row.netMinor) })}><i style={{ width: `${paidPct}%` }} /></div>
+            {payments.length ? (
+              <ul className="ix-pay">
+                {payments.map((payment) => (
+                  <li key={payment.id}>
+                    <span><b className="num">{money(payment.amountMinor)}</b><small>{formatDate(locale, payment.receivedOn)} · {t(`finance.methods.${payment.method}` as never)}{payment.reference ? ` · ${payment.reference}` : ''}</small></span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="small muted" style={{ margin: 0 }}>{t('invx.noPayment')}</p>}
+            {row.balanceMinor > 0 ? <p className="ix-rest">{t('finance.balance')} <b className={`num${late ? ' bad-text' : ''}`}>{money(row.balanceMinor)}</b></p> : null}
+          </Panel>
+          <Panel title={t('invx.reminders')}>
+            <p className="small" style={{ margin: 0 }}>{row.reminders
+              ? t('invx.remindersSome', { n: row.reminders, date: row.lastReminderAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(row.lastReminderAt)) : '' })
+              : t('invx.remindersNone')}</p>
+          </Panel>
+          <p className="small muted">{t('inv.frozen')} <DateText value={invoice.issuedOn} /></p>
+        </aside>
+      </div>
+    </div>
+  );
+}

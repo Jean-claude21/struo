@@ -1,6 +1,7 @@
 import { can } from '@struo/core/permissions';
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { CalendarRange, FolderKanban, FolderOpen, Plus, HardHat, Kanban, LayoutGrid, Table2 } from 'lucide-react';
+import { CalendarRange, FolderKanban, FolderOpen, Plus, HardHat, Kanban, LayoutGrid, Rows3, Table2 } from 'lucide-react';
+import { groupOf, SiteLines } from '@/components/SiteLines.tsx';
 import { EndHint } from '@/components/SiteBits.tsx';
 import { Avatar, EmptyState, MenuItem, PageHeader, Progress as Bar, StatusChip, useToast, type Shape } from '@/components/kit.tsx';
 import { Board } from '@/components/views/Board.tsx';
@@ -10,6 +11,7 @@ import { ViewToolbar } from '@/components/views/Toolbar.tsx';
 import { useMemo, useState } from 'react';
 import { alertParams, waitingBySite } from '@/components/AlertList.tsx';
 import { ClientCell, SiteCell } from '@/components/cells.tsx';
+import { SitePlace, placeFrom } from '@/components/SitePlace.tsx';
 import { Badge, DateText, DialogButton, Empty, ErrorText, Field, FormButtons, formData, formatMoney, orNull, parseMoney, useAction } from '@/components/ui.tsx';
 import { createClient, createProject, getProjects, importProjects, updateProject } from '@/features/office/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
@@ -36,7 +38,7 @@ function Projects() {
   const toast = useToast();
   const canWrite = can(data.role, 'projects.write');
   const search = Route.useSearch();
-  const view = useViewState('projects', { mode: 'grid' });
+  const view = useViewState('projects', { mode: 'lines' });
   const money = (minor: number, currency: string) => formatMoney(locale, minor, currency);
   const statusShape: Record<string, Shape> = { pending: 'todo', active: 'progress', suspended: 'blocked', done: 'done' };
   type Row = (typeof data.projects)[number];
@@ -54,9 +56,12 @@ function Projects() {
   const waiting = useMemo(() => waitingBySite(data.alerts), [data.alerts]);
   const inTab = (row: Row, which: typeof tab) => (which === 'all' ? true
     : which === 'done' ? row.status === 'done'
-      : which === 'blocked' ? row.status === 'suspended' || row.health === 'critical'
+      : which === 'blocked' ? groupOf(row, waiting.get(row.id)) === 'block' // the same rule as the « Bloquent » group
         : row.status === 'active' || row.status === 'pending');
   const tabbed = data.projects.filter((row) => inTab(row, tab));
+  const groups = data.projects.map((row) => groupOf(row, waiting.get(row.id)));
+  const blocking = groups.filter((group) => group === 'block').length;
+  const watching = groups.filter((group) => group === 'watch').length;
   const rows = applyView(tabbed, fields, view.state);
   const plannedOf = (row: Row) => {
     if (!row.startDate || !row.endDate) return null;
@@ -109,7 +114,8 @@ function Projects() {
   ];
   return (
     <div className="stack loose">
-      <PageHeader title={t('projects.title')} text={t('views.count', { n: data.projects.length })}>
+      <PageHeader title={t('projects.title')} text={<span className="fx-phrase">{blocking ? <b className="is-hot">{t(blocking === 1 ? 'sitelines.headBlockOne' : 'sitelines.headBlock', { n: blocking })}</b> : <b>{t('sitelines.headNoBlock')}</b>}
+        {' '}{watching ? t(watching === 1 ? 'sitelines.headWatchOne' : 'sitelines.headWatch', { n: watching }) : ''} {t('sitelines.headCount', { n: data.projects.length })}</span>}>
         {canWrite ? (<><ImportDialog /><NewProjectDialog data={data} defaultOpen={search.new === '1'} /></>) : null}
       </PageHeader>
       <div role="tablist" aria-label={t('projects.title')} className="tabs counted">
@@ -125,8 +131,10 @@ function Projects() {
       <div>
         <ViewToolbar rows={tabbed} fields={fields} state={view.state} update={view.update} columns={view.state.mode === 'table'} group={view.state.mode === 'table'}
           saved={view.saved} onSave={view.saveView} onRemoveSaved={view.removeView} onRenameSaved={view.renameView}
-          modes={[{ value: 'grid', label: t('views.grid'), icon: LayoutGrid }, { value: 'table', label: t('views.table'), icon: Table2 }, { value: 'board', label: t('views.board'), icon: Kanban }]} />
-        {view.state.mode === 'table' ? (
+          modes={[{ value: 'lines', label: t('sitelines.mode'), icon: Rows3 }, { value: 'grid', label: t('views.grid'), icon: LayoutGrid }, { value: 'table', label: t('views.table'), icon: Table2 }, { value: 'board', label: t('views.board'), icon: Kanban }]} />
+        {view.state.mode === 'lines' ? (
+          rows.length ? <SiteLines sites={rows} waiting={waiting} /> : <div className="card"><Empty text={t('projects.noProjects')} /></div>
+        ) : view.state.mode === 'table' ? (
           <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id} onRowClick={open}
             empty={<div className="panel"><EmptyState icon={FolderKanban} title={t('ui.emptySites')} text={t('ui.emptySitesText')} action={canWrite ? <a className="btn" href="/app/projects?new=1"><Plus size={15} />{t('shell.newSite')}</a> : undefined} /></div>}
             onRename={canWrite ? (row, name) => patch(row, { name }, { name: row.name }) : undefined} renameOf={(row) => row.name}
@@ -221,7 +229,7 @@ function NewProjectDialog({ data, defaultOpen }: { data: ProjectsData; defaultOp
               createProject({
                 data: {
                   code: v.code || undefined, name: v.name, typeId: orNull(v.typeId), clientId: client, managerId: orNull(v.managerId),
-                  location: orNull(v.location), startDate: orNull(v.startDate), endDate: orNull(v.endDate), status: v.status, budgetMinor,
+                  location: orNull(v.location), ...placeFrom(v), startDate: orNull(v.startDate), endDate: orNull(v.endDate), status: v.status, budgetMinor,
                 },
               }),
             );
@@ -289,6 +297,7 @@ function NewProjectDialog({ data, defaultOpen }: { data: ProjectsData; defaultOp
             <Field label={t('projects.location')}>
               <input name="location" maxLength={200} />
             </Field>
+            <div className="span-all"><SitePlace initial={null} /></div>
             <Field label={t('projects.start')}>
               <input name="startDate" type="date" />
             </Field>

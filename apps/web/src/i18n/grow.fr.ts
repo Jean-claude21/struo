@@ -286,7 +286,7 @@ export const growFr = {
     incidents: "{n} imprévu(s) ouvert(s)",
     open: "Ouvrir le chantier",
     missing: "{n} chantier(s) sans position ({codes}) : ajoutez-la dans la fiche du chantier.",
-    state: { bad: "Imprévu", warn: "À surveiller", ok: "À jour", done: "Terminé" },
+    state: { bad: "Bloque", warn: "À surveiller", ok: "En règle", done: "Terminé" },
   },
   tasks: {
     nav: "Tâches",
@@ -759,7 +759,7 @@ export const growFr = {
   },
   teamPush: {
     title: "Notifications sur ce téléphone",
-    askTitle: "Soyez prévenu sur ce téléphone",
+    askTitle: "Soyez prévenu sur cet appareil",
     askText: "Tâches confiées, imprévus, rapports à valider, messages du fil et demandes de matériel : recevez-les ici, même application fermée.",
     enable: "Activer les notifications",
     on: "Notifications activées sur cet appareil.",

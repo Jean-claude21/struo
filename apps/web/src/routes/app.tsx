@@ -266,7 +266,7 @@ function OfficeLayout() {
           <AssistantButton />
           <Popover
             align="end"
-            trigger={(props) => <button type="button" className="btn small" {...props}><Plus size={15} /><span className="hide-m">{t('shell.create')}</span></button>}
+            trigger={(props) => <button type="button" className="btn small secondary" {...props}><Plus size={15} /><span className="hide-m">{t('shell.create')}</span></button>}
           >
             {(close) => (
               <>
@@ -304,7 +304,7 @@ function OfficeLayout() {
                 <div className="msep" />
                 <div style={{ padding: '.25rem .6rem' }}><LanguageSwitch /></div>
                 <MenuItem icon={Keyboard} onSelect={() => { close(); setHelp(true); }} right="?">{t('shell.shortcuts')}</MenuItem>
-                <MenuItem icon={Palette} onSelect={() => { close(); window.location.href = '/app/system'; }}>{t('shell.system')}</MenuItem>
+                {viewer.platformAdmin ? <MenuItem icon={Palette} onSelect={() => { close(); window.location.href = '/app/system'; }}>{t('shell.system')}</MenuItem> : null}
                 <MenuItem icon={LogOut} onSelect={() => { close(); void signOut(); }}>{t('shell.signOut')}</MenuItem>
               </>
             )}

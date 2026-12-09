@@ -15,6 +15,8 @@ export interface FieldProject {
   checklistsToday?: { name: string; completed: boolean }[];
   /** Spec 047: who was ticked on this site the last day. */
   lastCrew?: string[];
+  /** Spec 094: the site's latest report and what the office did with it. */
+  lastReport?: { id: string; takenAt: string; status: 'submitted' | 'validated' | 'rejected'; reviewNote: string | null; phaseName: string | null } | null;
   /** Spec 052: the site's thread with the office (newest first) and the material asked for. */
   notes?: { id: string; authorName: string; mine: boolean; body: string; at: string }[];
   requests?: { id: string; item: string; quantity: string | null; neededOn: string | null; status: 'open' | 'ordered' | 'delivered' | 'cancelled'; officeNote: string | null; mine: boolean }[];

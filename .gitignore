@@ -16,3 +16,4 @@ apps/web/.impeccable/review/
 e2e/shots/
 e2e/report/
 test-results/
+.captures/

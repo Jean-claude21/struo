@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   addDocument, addExpense, addMilestone, createDraftInvoice, draftReminder, recordPayment, reviewReport, sendReminder, setMilestoneDependencies,
 } from '@/features/office/server.ts';
@@ -75,6 +75,7 @@ export function PaymentDialog({
   onOpenChange,
   presetInvoiceId,
   onDone,
+  primary,
 }: {
   projects?: ProjectOption[];
   projectId?: string;
@@ -84,6 +85,8 @@ export function PaymentDialog({
   onOpenChange?: (open: boolean) => void;
   presetInvoiceId?: string;
   onDone?: () => void;
+  /** The page's one filled action (spec 095). */
+  primary?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { run, error, busy, setError } = useAction();
@@ -93,7 +96,7 @@ export function PaymentDialog({
   const open = invoices.filter((invoice) => invoice.projectId === project && invoice.status === 'issued' && invoice.balanceMinor > 0);
   const presetAmount = preset ? (preset.balanceMinor / 10 ** (currency === 'XOF' || currency === 'XAF' ? 0 : 2)).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { useGrouping: false }) : undefined;
   return (
-    <DialogButton label={t('finance.newPayment')} title={t('finance.newPayment')} secondary open={controlled} onOpenChange={onOpenChange} hideTrigger={controlled !== undefined}>
+    <DialogButton label={t('finance.newPayment')} title={t('finance.newPayment')} secondary={!primary} open={controlled} onOpenChange={onOpenChange} hideTrigger={controlled !== undefined}>
       {(close) => (
         <form
           className="stack"
@@ -380,26 +383,47 @@ export function MilestoneDialog({ projects, projectId, date, open, onOpenChange,
 }
 
 /** Drafts a reminder from the real figures, lets the person edit it, then records and sends it. */
-export function ReminderDialog({ invoiceId, channels }: { invoiceId: string; channels: { whatsapp: boolean; email: boolean } }) {
+/**
+ * The reminder of an invoice (spec 094): it is drafted as soon as the dialog opens, in a firm tone
+ * once three reminders went unanswered; the person rereads, edits, then records or sends it.
+ */
+export function ReminderDialog({ invoiceId, channels, label, primary, reminders = 0, regular }: {
+  invoiceId: string; channels: { whatsapp: boolean; email: boolean }; label?: string; primary?: boolean; reminders?: number;
+  /** Full-size button, for a page header (spec 095). */
+  regular?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <DialogButton label={label ?? t('finance.remind')} title={t('finance.remind')} secondary={!primary} small={!regular}>
+      {(close) => <ReminderBody invoiceId={invoiceId} channels={channels} close={close} initialKind={reminders >= 3 ? 'formal_notice' : 'reminder'} />}
+    </DialogButton>
+  );
+}
+
+function ReminderBody({ invoiceId, channels, close, initialKind }: {
+  invoiceId: string; channels: { whatsapp: boolean; email: boolean }; close: () => void; initialKind: 'reminder' | 'formal_notice';
+}) {
   const { t } = useI18n();
   const { run, error, busy } = useAction();
   const [draft, setDraft] = useState<{ text: string; ai: boolean; clientEmail: string | null; clientPhone: string | null } | null>(null);
-  const [kind, setKind] = useState<'reminder' | 'formal_notice'>('reminder');
+  const [kind, setKind] = useState<'reminder' | 'formal_notice'>(initialKind);
+  const prepare = async (value: 'reminder' | 'formal_notice') => {
+    setKind(value);
+    setDraft(null);
+    const result = await run(() => draftReminder({ data: { id: invoiceId, kind: value } }), { reload: false });
+    if (result) setDraft(result);
+  };
+  useEffect(() => { void prepare(initialKind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <DialogButton label={t('finance.remind')} title={t('finance.remind')} secondary small>
-      {(close) => (
         <div className="stack">
           <div className="pair">
             {(['reminder', 'formal_notice'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
-                className={`btn ${kind === value ? '' : 'secondary'}`}
-                onClick={async () => {
-                  setKind(value);
-                  const result = await run(() => draftReminder({ data: { id: invoiceId, kind: value } }), { reload: false });
-                  if (result) setDraft(result);
-                }}
+                className={`btn small ${kind === value ? 'dark' : 'secondary'}`}
+                aria-pressed={kind === value}
+                onClick={() => void prepare(value)}
               >
                 {value === 'reminder' ? t('finance.draft') : t('finance.formalNotice')}
               </button>
@@ -442,8 +466,6 @@ export function ReminderDialog({ invoiceId, channels }: { invoiceId: string; cha
             {t('app.close')}
           </button>
         </div>
-      )}
-    </DialogButton>
   );
 }
 
