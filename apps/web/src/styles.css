@@ -3065,3 +3065,17 @@ th { letter-spacing: 0; }
   .install-prompt-close { grid-column: 2; grid-row: 1; }
   .install-prompt-go { grid-column: 1; grid-row: 2; justify-self: start; }
 }
+
+/* spec 098: the first day's list on Today */
+.first-steps { display: grid; gap: .75rem; }
+.first-steps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.first-steps-head h2 { margin: 0; font-size: 1.05rem; }
+.first-steps-head p { margin: .15rem 0 0; }
+.first-steps-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.first-steps-list li { display: flex; align-items: center; gap: .75rem; padding: .65rem 0; border-top: 1px solid var(--divider); }
+.first-steps-list li .grow { display: grid; gap: .1rem; min-width: 0; }
+.first-steps-list li.is-done b { color: var(--ink-faint); font-weight: 500; }
+.first-steps-mark { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; border: 1.5px solid var(--line-strong); font-size: .78rem; font-weight: 650; color: var(--ink-2); }
+.first-steps-list li.is-next .first-steps-mark { border-color: var(--brand); color: var(--brand); }
+.first-steps-list li.is-done .first-steps-mark { background: var(--ok, #2f7a4b); border-color: transparent; color: #fff; }
+@media (max-width: 640px) { .first-steps-list li { flex-wrap: wrap; } .first-steps-list li .btn { margin-left: 2.25rem; } }

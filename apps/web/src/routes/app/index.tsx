@@ -6,7 +6,7 @@ import { MaterialRequests } from '@/components/MaterialRequests.tsx';
 import { createFileRoute, getRouteApi, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
-  Camera, CloudRain, FileText, FolderKanban, HardHat, Receipt, Sun, TriangleAlert, Users, Wallet, ClipboardCheck, CalendarClock,
+  Camera, Check, CloudRain, FileText, FolderKanban, HardHat, Receipt, Sun, TriangleAlert, Users, Wallet, ClipboardCheck, CalendarClock,
 } from 'lucide-react';
 import { AlertList, alertsFor, waitingBySite } from '@/components/AlertList.tsx';
 import { BuildingKey, Decisions, useDecisions, Village } from '@/components/Morning.tsx';
@@ -61,6 +61,7 @@ function Today() {
           {data.subscription.paymentDue ? <p className="error">{t('settings.paymentDue')} <a href="/app/settings">{t('settings.payNow')}</a></p> : null}
         </div>
       </div>
+      {data.steps ? <FirstSteps steps={data.steps} orgId={data.settings.orgId} /> : null}
       {role === 'site_lead' ? <SiteLead data={data} /> : role === 'engineer' ? <Engineer data={data} /> : role === 'accountant' ? <Accountant data={data} /> : <Manager data={data} />}
     </div>
   );
@@ -534,5 +535,47 @@ function FreePlanLine({ subscription }: { subscription: { plan: { maxProjects: n
       {t('free.line', { projects, maxProjects: plan.maxProjects ?? '∞', users, maxUsers: plan.maxUsers ?? '∞' })}
       {full ? <> {t('free.atLimit')} <Link to="/app/settings" search={{ tab: 'subscription' }}>{t('free.seePlans')}</Link></> : null}
     </p>
+  );
+}
+
+/**
+ * Spec 098: the first day. Four steps read from what exists, each with the gesture that does it.
+ * Gone once all are done, or when the owner hides it.
+ */
+function FirstSteps({ steps, orgId }: { steps: { site: boolean; lead: boolean; report: boolean; client: boolean }; orgId: string }) {
+  const { t } = useI18n();
+  const key = `struo.firstSteps.${orgId}`;
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => { try { setHidden(localStorage.getItem(key) === 'hidden'); } catch { setHidden(false); } }, [key]);
+  const items = [
+    { done: steps.site, label: t('start.site'), hint: t('start.siteHint'), to: '/app/projects', search: { new: '1' } },
+    { done: steps.lead, label: t('start.lead'), hint: t('start.leadHint'), to: '/app/team', search: { invite: 'site_lead' } },
+    { done: steps.report, label: t('start.report'), hint: t('start.reportHint'), to: '/app/field', search: {} },
+    { done: steps.client, label: t('start.client'), hint: t('start.clientHint'), to: '/app/projects', search: {} },
+  ];
+  const done = items.filter((item) => item.done).length;
+  if (hidden || done === items.length) return null;
+  const next = items.findIndex((item) => !item.done);
+  return (
+    <section className="card first-steps" aria-labelledby="first-steps-title">
+      <div className="first-steps-head">
+        <div>
+          <h2 id="first-steps-title">{t('start.title')}</h2>
+          <p className="muted small">{t('start.sub', { done, total: items.length })}</p>
+        </div>
+        <button type="button" className="btn ghost small" onClick={() => { try { localStorage.setItem(key, 'hidden'); } catch { /* private mode */ } setHidden(true); }}>{t('start.hide')}</button>
+      </div>
+      <ol className="first-steps-list">
+        {items.map((item, index) => (
+          <li key={item.label} className={item.done ? 'is-done' : index === next ? 'is-next' : ''}>
+            <span className="first-steps-mark" aria-hidden="true">{item.done ? <Check size={14} /> : index + 1}</span>
+            <span className="grow"><b>{item.label}</b>{item.done ? null : <span className="small muted">{item.hint}</span>}</span>
+            {item.done ? <span className="small muted">{t('start.done')}</span> : (
+              <Link to={item.to} search={item.search as never} className={`btn small ${index === next ? '' : 'secondary'}`}>{t('start.go')}</Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
