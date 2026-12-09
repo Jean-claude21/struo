@@ -10,7 +10,6 @@ import {
 } from '@/features/office/server.ts';
 import { DocumentRows, InvoiceTable, MilestoneRows } from '@/components/tables.tsx';
 import { ClientTab } from '@/components/ClientInvite.tsx';
-import { Donut, HBars } from '@/components/charts.tsx';
 import { Drawer, KpiTile, Panel, Progress as Bar, StatusChip } from '@/components/kit.tsx';
 import { MoneyCell } from '@/components/cells.tsx';
 import { EndHint } from '@/components/SiteBits.tsx';
@@ -220,7 +219,6 @@ function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
   const [editOpen, setEditOpen] = useState(false);
   const canWrite = can(data.role, 'projects.write');
   const { run, error, busy, setError } = useAction();
-  const money = (minor: number) => formatMoney(locale, minor, project.currencyCode);
   const journal = data.reports.slice(0, 6);
   // Spec 047: every photo of the site in one viewer, newest report first.
   const view = usePhotoViewer();
@@ -236,31 +234,7 @@ function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
   const toReview = data.reports.filter((report) => report.status === 'submitted').length;
   return (
     <div className="stack">
-      <div className="grid-3">
-        <Panel title={t('projects.progress')}>
-          <div className="row nowrap" style={{ gap: '1rem' }}>
-            <Donut size={130} thickness={14} label={`${project.progressPct} %`} segments={[{ value: project.progressPct, color: 'var(--data-1)' }, { value: 100 - project.progressPct, color: 'transparent' }]}
-              center={<b>{project.progressPct} %</b>} />
-            <div className="stack grow" style={{ gap: '.45rem' }}>
-              {project.phases.map((phase) => (
-                <div key={phase.id} className="stack" style={{ gap: 2 }}>
-                  <span className="xsmall muted">{phase.name}</span><Progress value={phase.progressPct} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </Panel>
-        {sees(data.role, 'finance') ? (
-          <Panel title={t('projects.budget')}>
-            <HBars format={money} items={[
-              { label: t('projects.budget'), value: project.budgetMinor, color: 'var(--ink-faint)' },
-              { label: t('expenses.spent'), value: project.finance.spentMinor, color: 'var(--warn)' },
-              { label: t('dashboard.invoiced'), value: project.finance.invoicedNetMinor, color: 'var(--info)' },
-              { label: t('dashboard.collected'), value: project.finance.collectedMinor, color: 'var(--ok)' },
-            ]} />
-          </Panel>
-        ) : null}
-        <div className="stack">
+      <div className="grid-2">
         <Panel title={t('projects.compliance')} sub={project.compliancePct === null ? '' : `${project.compliancePct} %`}>
           <div className="stack" style={{ gap: '.45rem' }}>
             {data.documents.filter((document) => document.required).map((document) => (
@@ -280,7 +254,6 @@ function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
             </div>
           ) : <p className="muted small" style={{ margin: 0 }}>{t('families.contractNone')}</p>}
         </Panel>
-        </div>
       </div>
       {journal.length ? (
         <Panel title={t('field.reports')} sub={toReview ? t('sitex.reportsWaiting', { n: toReview }) : undefined}

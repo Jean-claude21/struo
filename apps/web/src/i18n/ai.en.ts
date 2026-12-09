@@ -78,7 +78,6 @@ export const aiEn: typeof aiFr = {
       chatgpt: 'Sign in with ChatGPT',
       chatgptText: 'Use your ChatGPT plan: your plan pays for the answers, not the company.',
       chatgptButton: 'Sign in with ChatGPT',
-      chatgptWaiting: 'Available as soon as OpenAI accepts Struo in its « Sign in with ChatGPT » programme (partners only, request under way). Meanwhile, use Struo from ChatGPT (ChatGPT & Claude tab): your plan already pays in that case.',
       active: 'Active',
       inUse: 'In use',
       disconnect: 'Disconnect',

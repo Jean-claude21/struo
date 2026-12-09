@@ -98,7 +98,6 @@ function Clients() {
   const tone = (score: number) => (score >= 60 ? 'bad' : score >= 30 ? 'warn' : 'ok');
   const columns: Column<Row>[] = [
     { key: 'name', label: t('clientInvite.contactName'), width: 260, cell: (row) => <ClientCell name={row.name} kind={row.kind} country={row.country} home={data.home} /> },
-    { key: 'kind', label: t('clients.kind'), width: 130, cell: (row) => t(`clients.kinds.${row.kind}`) },
     { key: 'phone', label: t('app.phone'), width: 140, cell: (row) => row.phone ?? '—' },
     { key: 'email', label: t('app.email'), width: 200, cell: (row) => row.email ?? '—' },
     { key: 'projects', label: t('clients.projects'), width: 80, align: 'right', cell: (row) => row.projects },

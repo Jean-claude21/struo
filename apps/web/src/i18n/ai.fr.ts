@@ -76,7 +76,6 @@ export const aiFr = {
       chatgpt: 'Se connecter avec ChatGPT',
       chatgptText: 'Utilisez votre abonnement ChatGPT : c’est votre forfait qui paie les réponses, pas l’entreprise.',
       chatgptButton: 'Se connecter avec ChatGPT',
-      chatgptWaiting: 'Disponible dès qu’OpenAI aura validé Struo dans son programme « Sign in with ChatGPT » (accès réservé aux partenaires, demande en cours). En attendant, utilisez Struo depuis ChatGPT (onglet ChatGPT & Claude) : votre abonnement paie déjà dans ce cas.',
       active: 'Active',
       inUse: 'Utilisée',
       disconnect: 'Déconnecter',
