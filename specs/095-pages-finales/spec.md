@@ -56,3 +56,23 @@ Where a page shows a *period* figure (Indicators), the label says so (« sur la 
 1. Invoice (money, wrong figures) → 2. shared definitions (§1) → 3. Tasks dedupe → 4. Expenses phone
 → 5. Site page → 6. Intelligence copy → 7. Clients, Documents, Planning, Indicators → 8. Crew,
 Settings → 9. Team, Account phone checks. Captures before/after for each, critics with role grids.
+
+## 5. Done (2026-12-09), with proofs in `.captures/r17/avant` and `.captures/r17/apres`
+
+| Page | Done | Not done, and why |
+|---|---|---|
+| Shared definitions | Open incidents = not resolved; reports to review = `submitted` (the indicator showed 0); one site-state rule `siteGroup` (test `SiteLines.test.ts`); checklist no longer opens a second identical incident (test in `coherence.test.ts`) | — |
+| Tasks | Sections by due date, head sentence, incident tag, confirm before delete | Folding checklist tasks under their checklist: dedupe at creation already removes the repeats |
+| Expenses | Head sentence (sites costing more than planned, by CPI); long tables shown 30 at a time | Spent vs billed sentence: the tiles already say it |
+| Site page | Head sentence with the shared rule (done vs time elapsed, reports to validate, next milestone); money badge reads « Finances : critique » so it no longer contradicts « à surveiller »; no orphan panel; report status in words; « voir tout » on reports and incidents; long alert rows clamped to two lines | Incidents grouped by kind: two checklist incidents on different days are two real facts, kept |
+| Clients | Head sentence (who owes, most at risk); risk score beside its bar inside the column; each client's balance summed on the server | Phone cards: the table already scrolls inside its frame |
+| Documents | Head sentence (expired, to fix, expiring) | « Demander le document »: no such feature exists in the core, so no button promising it |
+| Planning | Head sentence (late milestones, the latest) | — |
+| Indicators | Period in words; footnote without a currency word | — |
+| Field crew | « 16 ouvriers sur 5 chantiers »; day rate reads as an amount until clicked | « Retirer » stays on the row: it is reversible (« Réactiver ») |
+| Settings | Country and currency as named lists (current value always kept) | Colour preview: the native colour field already shows the colour |
+| Account | Subtitle lists what the page holds | — |
+| Intelligence | Nothing changed | « Disponible dès qu'OpenAI aura validé… (demande en cours) » cannot be checked from the code: à valider with the owner |
+
+Known, not fixed here: expenses, documents and planning pages still compute some counts and
+percentages in the browser; a 2 px mark beside the row checkbox in tables (already in production).

@@ -30,6 +30,13 @@ approved. The app had to follow them on every screen without a UI kit.
    still to send today, and what was sent, validated or sent back, without a new request.
 8. **One rule per fact.** « Imprévus à décider » means open, critical or important, on Today and in
    Terrain. A report sent back counts only while it is the site's latest report.
+9. **One site state, everywhere (spec 095).** `siteGroup` in `SiteLines.tsx` is the only rule, used
+   by the sites list, the village, the map and the site page head sentence. Only a stop, a critical
+   open imprévu or a critical expired document blocks. The money health (`critical`) puts a site
+   under watch, never « bloque »; the site page labels it « Finances : critique » so both read true.
+10. **Same words for the same count.** Open imprévus are those not resolved; reports to validate are
+    those `submitted`; « jalons tenus à temps » is said with its period (Indicators) or « depuis le
+    début » (Planning).
 
 ## Consequences
 
