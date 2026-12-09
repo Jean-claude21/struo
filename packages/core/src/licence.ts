@@ -3,21 +3,21 @@ import type { Db, Tx } from './db.ts';
 import { parse } from './access.ts';
 
 /**
- * Spec 060: where a company stands with its trial or licence.
+ * Spec 060: where a company stands with its licence. Spec 097: the free plan has no end.
  * - active: nothing to say (or no end: demo, enterprise without period, plan set by the platform);
  * - ending: the end is within the warning window;
  * - grace: the end has passed, everything still works for a few days;
  * - locked: read-only until a new licence (reading, export and renewal stay open).
  */
 export type AccessStage = 'active' | 'ending' | 'grace' | 'locked';
-export type AccessKind = 'trial' | 'paid';
+export type AccessKind = 'paid';
 
 export interface LicenceSettings { warnDays: number; graceDays: number }
 
 export interface AccessState {
   stage: AccessStage;
   kind: AccessKind | null;
-  /** End of the trial or of the paid period (ISO). */
+  /** End of the paid period (ISO). */
   endsAt: string | null;
   /** End of the grace period (ISO). */
   graceEndsAt: string | null;
@@ -44,14 +44,13 @@ export function accessStage(kind: AccessKind | null, endsAt: Date | string | nul
 type Query = Pick<Tx, 'query'> | Db;
 
 /**
- * The SQL that reads a company's period: the trial's end, or the end of the paid period. A demo, or a
+ * The SQL that reads a company's period: the end of the paid period. A demo, the free plan, or a
  * paying plan the platform set without a period, has no end.
  */
 const PERIOD = `
   select case when s.is_demo then null
-              when s.plan_code = 'trial' then 'trial'
               when s.paid_until is not null then 'paid' end as kind,
-         case when s.plan_code = 'trial' then s.trial_ends_at else s.paid_until end as "endsAt",
+         s.paid_until as "endsAt",
          ps.licence_warn_days as "warnDays", ps.licence_grace_days as "graceDays"
     from org_settings s cross join platform_settings ps`;
 

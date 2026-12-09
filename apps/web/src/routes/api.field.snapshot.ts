@@ -56,7 +56,7 @@ export const Route = createFileRoute('/api/field/snapshot')({
               })),
               user: { id: actor.userId, name: user.rows[0]?.name ?? '', role: actor.role, canReport: can(actor.role, 'field.report') },
               company: { name: settings.name },
-              // Spec 060: the end of the trial or licence, shown on the phone too.
+              // Spec 060: the end of the licence, shown on the phone too (spec 097: the free plan has none).
               access: await companyAccess(runtime().owner, actor.orgId),
             },
             { headers: { 'cache-control': 'no-store' } },

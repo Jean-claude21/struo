@@ -26,15 +26,14 @@ export function AnnouncementBar() {
   );
 }
 
-type Access = { stage: 'active' | 'ending' | 'grace' | 'locked'; kind: 'trial' | 'paid' | null; endsAt: string | null; graceEndsAt: string | null; daysLeft: number | null };
+type Access = { stage: 'active' | 'ending' | 'grace' | 'locked'; kind: 'paid' | null; endsAt: string | null; graceEndsAt: string | null; daysLeft: number | null };
 
-/** Spec 060: the trial or licence ends soon, has ended (grace) or the space is read-only. */
+/** Spec 060: the licence ends soon, has ended (grace) or the space is read-only (spec 097: the free plan never ends). */
 export function LicenceBar({ access, canRenew, renewHref = '/app/settings#licence' }: { access: Access | null | undefined; canRenew: boolean; renewHref?: string }) {
   const { t, locale } = useI18n();
   if (!access || access.stage === 'active') return null;
   const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long' }).format(new Date(iso)) : '');
-  const kind = access.kind === 'trial' ? 'trial' : 'paid';
-  const text = t(`licence.bar.${access.stage}.${kind}` as MessageKey, { n: access.daysLeft ?? 0, end: day(access.endsAt), grace: day(access.graceEndsAt) });
+  const text = t(`licence.bar.${access.stage}` as MessageKey, { n: access.daysLeft ?? 0, end: day(access.endsAt), grace: day(access.graceEndsAt) });
   return (
     <div className={`notice ${access.stage === 'ending' ? 'warn' : 'bad'} announce`} role="status">
       <CalendarClock size={18} />

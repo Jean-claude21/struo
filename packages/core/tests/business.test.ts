@@ -259,7 +259,7 @@ describe('subscription payments (spec 017)', () => {
     const company = await createTestCompany(db, 'Entreprise abonnée');
     const siteLead = await addMember(db, company.orgId, 'site_lead');
     await expect(startSubscriptionPayment(db.app, siteLead, { planCode: 'pro', months: 3, provider: 'simulator' })).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(startSubscriptionPayment(db.app, company, { planCode: 'trial', months: 1, provider: 'simulator' })).rejects.toMatchObject({ code: 'plan_not_payable' });
+    await expect(startSubscriptionPayment(db.app, company, { planCode: 'free', months: 1, provider: 'simulator' })).rejects.toMatchObject({ code: 'plan_not_payable' });
     const payment = await startSubscriptionPayment(db.app, company, { planCode: 'pro', months: 3, provider: 'simulator' });
     expect(payment).toMatchObject({ amountMinor: 225_000, currencyCode: 'XOF' });
     // The application role cannot mark a payment as paid by itself.

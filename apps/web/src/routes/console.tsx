@@ -1,6 +1,6 @@
 // The platform console (specs 027, 038, 055): what to handle today, true figures, every company
 // with where it stands and its detail (members, usage, licences, payments, notes) and gestures
-// (plan, trial, paid period, suspension), the plans edited with care, prices, licence products,
+// (plan, paid period, suspension), the plans edited with care, prices, licence products,
 // whether the platform runs, announcements, what users report, and the operator's journal.
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import { Badge, DateText, formatMoney, parseMoney, Tabs } from '@/components/ui.
 import { COUNTRIES, sortedCountries } from '@/features/settings/countries.ts';
 import { BarChart } from '@/components/charts.tsx';
 import { Drawer, KpiTile, Panel, useToast } from '@/components/kit.tsx';
-import { consoleCompanyAction, getConsole, getConsoleCompany, markContactHandled, removeLicenseProduct, saveLicenseProduct, setCompanyPlan, setPlanPrice, saveLicenceSettings, savePublicPrices, saveTrialSettings, saveDemoLimit, resetDemoLimits } from '@/features/settings/server.ts';
+import { consoleCompanyAction, getConsole, getConsoleCompany, markContactHandled, removeLicenseProduct, saveLicenseProduct, setCompanyPlan, setPlanPrice, saveLicenceSettings, savePublicPrices, saveDemoLimit, resetDemoLimits } from '@/features/settings/server.ts';
 import { getShell } from '@/features/shell/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 
@@ -79,9 +79,9 @@ function Overview({ data }: { data: Data }) {
     <div className="stack">
       <div className="grid">
         <KpiTile label={t('platform.mrr')} value={data.money.mrr.length ? data.money.mrr.map((row) => formatMoney(locale, row.amountMinor, row.currency)).join(' · ') : formatMoney(locale, 0, 'XOF')} tone="brand" sub={t('platform.paying', { n: data.money.paying })} />
-        <KpiTile label={t('platform.companies')} value={data.money.companies} sub={t('platform.trials', { n: data.money.trials })} />
-        <KpiTile label={t('platform.trialsEnding')} value={data.revenue.trialsEnding} tone={data.revenue.trialsEnding ? 'bad' : undefined} />
-        <KpiTile label={t('platform.quiet')} value={data.todo.filter((item) => item.kind === 'paying_slowing' || item.kind === 'trial_idle').length} sub={t('platform.quietSub')} />
+        <KpiTile label={t('platform.companies')} value={data.money.companies} sub={t('platform.free', { n: data.money.free })} />
+        <KpiTile label={t('platform.freeAtLimit')} value={data.revenue.freeAtLimit} tone={data.revenue.freeAtLimit ? 'brand' : undefined} />
+        <KpiTile label={t('platform.quiet')} value={data.todo.filter((item) => item.kind === 'paying_slowing').length} sub={t('platform.quietSub')} />
         <KpiTile label={t('console2.licensesUsed')} value={data.redemptions.length} />
       </div>
       <Revenue data={data} />
@@ -163,7 +163,7 @@ function CompanyDrawer({ orgId, plans, onClose }: { orgId: string; plans: Data['
       {company ? (
         <div className="stack loose">
           <div className="grid">
-            <KpiTile label={t('console.plan')} value={String(company.planCode)} sub={company.paidUntil ? t('console2.paidUntil', { date: when(company.paidUntil) }) : t('console2.trialUntil', { date: when(company.trialEndsAt) })} />
+            <KpiTile label={t('console.plan')} value={String(company.planCode)} sub={company.paidUntil ? t('console2.paidUntil', { date: when(company.paidUntil) }) : undefined} />
             <KpiTile label={t('console.projects')} value={company.usage.projects} sub={t('console2.reports30', { n: company.usage.reports30 })} />
             <KpiTile label={t('console2.invoices')} value={company.usage.invoices} />
             <KpiTile label={t('console2.ai')} value={company.usage.aiTurns} sub={formatMoney(locale, company.usage.aiCents, 'USD')} />
@@ -173,11 +173,10 @@ function CompanyDrawer({ orgId, plans, onClose }: { orgId: string; plans: Data['
             <div className="stack">
               <label className="row tight small">{t('console.setPlan')}
                 <select defaultValue={String(company.planCode)} style={{ width: 'auto' }} onChange={(event) => void act(() => setCompanyPlan({ data: { orgId, planCode: event.target.value } }))}>
-                  {plans.map((plan) => <option key={plan.code} value={plan.code}>{plan.name}</option>)}<option value="trial">trial</option>
+                  {plans.map((plan) => <option key={plan.code} value={plan.code}>{plan.name}</option>)}
                 </select>
               </label>
               <div className="row tight">
-                <button type="button" className="btn secondary small" onClick={() => void act(() => consoleCompanyAction({ data: { orgId, action: 'trial', days: 14 } }))}>{t('console2.trial14')}</button>
                 <button type="button" className="btn secondary small" onClick={() => void act(() => consoleCompanyAction({ data: { orgId, action: 'paid', months: 1 } }))}>{t('console2.paid1')}</button>
               </div>
               <label className="check small"><input type="checkbox" checked={Boolean(company.isInternal)} onChange={(event) => void act(() => consoleCompanyAction({ data: { orgId, action: event.target.checked ? 'internal' : 'external' } }))} />{t('internal.toggle')}</label>
@@ -270,33 +269,11 @@ function DemoLimitPanel({ value }: { value: number }) {
   );
 }
 
-/** Spec 072: the free trial offered to new companies, and whether the site shows it. */
-function TrialPanel({ value }: { value: { days: number; public: boolean } }) {
-  const { t, errorText } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [form, setForm] = useState(value);
-  const save = async (next = form) => {
-    try { await saveTrialSettings({ data: next }); toast({ text: t('console2.done') }); await router.invalidate(); }
-    catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
-  };
-  return (
-    <Panel title={t('trialCfg.title')} sub={form.public ? t('trialCfg.onHelp', { n: form.days }) : t('trialCfg.offHelp')}>
-      <form className="form-grid" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label className="field">{t('trialCfg.days')}<input type="number" min={1} max={90} value={form.days} onChange={(event) => setForm({ ...form, days: Number(event.target.value) })} /></label>
-        <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={form.public} onChange={(event) => setForm({ ...form, public: event.target.checked })} />{t('trialCfg.public')}</label>
-        <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>{t('trialCfg.note')}</p>
-        <div><button type="submit" className="btn small">{t('app.save')}</button></div>
-      </form>
-    </Panel>
-  );
-}
-
 function Prices({ data }: { data: Data }) {
   const { t, locale, errorText } = useI18n();
   const toast = useToast();
   const router = useRouter();
-  const paid = data.plans.filter((plan) => plan.code !== 'trial' && plan.code !== 'enterprise');
+  const paid = data.plans.filter((plan) => plan.code !== 'free' && plan.code !== 'enterprise');
   const currencies = [...new Set(Object.values(COUNTRIES).map((item) => item.currency))].sort();
   const countriesOf = (currency: string) => sortedCountries(locale).filter((item) => item.currency === currency).map((item) => item.name).join(', ');
   const priceOf = (planCode: string, currency: string) => data.prices.find((price) => price.planCode === planCode && price.currencyCode === currency)?.priceMinor ?? null;
@@ -314,7 +291,6 @@ function Prices({ data }: { data: Data }) {
   };
   return (
     <div className="stack">
-      <TrialPanel value={data.trial} />
       <DemoLimitPanel value={data.demoLimit} />
       <Panel title={t('prices.publicTitle')} sub={data.publicPrices ? t('prices.publicOnHelp') : t('prices.publicOffHelp')}>
         <div className="row" style={{ flexWrap: 'wrap', gap: '.8rem' }}>
@@ -489,7 +465,7 @@ function Health({ data }: { data: Data }) {
       <Panel title={t('health.retentionRevenue')}>
         <div className="grid">
           <KpiTile label={t('health.week4')} value={pct(h.retention.week4Pct)} sub={t('health.base', { n: h.retention.base })} />
-          <KpiTile label={t('health.trialToPaid')} value={pct(h.conversion.trialToPaidPct)} sub={t('health.trialsOver', { n: h.conversion.trialsOver })} />
+          <KpiTile label={t('health.paid')} value={pct(h.conversion.paidPct)} sub={t('health.paidOf', { n: h.conversion.paying, total: h.conversion.companies })} />
           <KpiTile label={t('health.realCompanies')} value={h.conversion.companies} sub={t('health.demoExcluded')} />
         </div>
       </Panel>

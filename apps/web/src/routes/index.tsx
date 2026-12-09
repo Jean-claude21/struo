@@ -298,9 +298,10 @@ function Headline({ one, two, as: Tag = 'h2' }: { one: string; two: string; as?:
 
 function Landing() {
   const { t, locale } = useI18n();
-  const { plans, currency, country, trial } = Route.useLoaderData();
+  const { plans, currency, country } = Route.useLoaderData();
+  const free = plans.find((plan) => plan.code === 'free');
   const list = (key: MessageKey) => t(key).split('|');
-  const paid = plans.filter((plan) => plan.code !== 'trial');
+  const paid = plans.filter((plan) => plan.code !== 'free');
   const priced = paid.some((plan) => plan.priceMinor > 0 && plan.code !== 'enterprise');
   const tagline = (code: string, fallback: string) => (['starter', 'pro', 'enterprise'].includes(code) ? t(`lp.pricing.${code}` as MessageKey) : fallback);
   useReveal();
@@ -346,7 +347,7 @@ function Landing() {
               <div className="hb-actions">
                 <a className="hb-btn hb-pri" href="#rappel" data-umami-event="lp-call-hero">{t('lp.hero.call')}<ArrowRight size={15} aria-hidden="true" /></a>
                 <a className="hb-btn hb-neu" href="#equipe" data-umami-event="lp-demo-hero">{t('lp.hero.demo')}<ArrowUpRight size={14} aria-hidden="true" /></a>
-                {trial.public ? <a className="hb-btn hb-gh" href="/signup" data-umami-event="lp-trial-hero">{t('lp.trial.short', { n: trial.days })}</a> : null}
+                <a className="hb-btn hb-gh" href="/signup" data-umami-event="lp-trial-hero">{t('lp.trial.short')}</a>
               </div>
             </>
           )}
@@ -455,12 +456,12 @@ function Landing() {
                     {plan.code === 'enterprise' ? <li><Check size={15} aria-hidden="true" />{t('lp.pricing.dedicated')}</li> : null}
                   </ul>
                   <a href="#rappel" data-umami-event={`lp-plan-${plan.code}`}>{t('lp.pricing.talk')}</a>
-                  {trial.public && plan.code !== 'enterprise' ? <a className="h-small" href="/signup" data-umami-event={`lp-trial-${plan.code}`}>{t('lp.trial.short', { n: trial.days })}</a> : null}
+                  {plan.code !== 'enterprise' ? <a className="h-small" href="/signup" data-umami-event={`lp-trial-${plan.code}`}>{t('lp.trial.short')}</a> : null}
                 </article>
               );
             })}
           </div>
-          <ul className="h-risk">{[...(trial.public ? [t('lp.trial.free', { n: trial.days })] : []), ...list('lp.pricing.risk')].map((item) => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
+          <ul className="h-risk">{[...(free ? [t('lp.trial.free', { projects: free.maxProjects ?? 0, users: free.maxUsers ?? 0 })] : []), ...list('lp.pricing.risk')].map((item) => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
         </section>
 
         {/* Objections */}

@@ -48,11 +48,7 @@ function Today() {
         <div className="grow">
           <h1>{t('dashboard.hello', { name: first })}</h1>
           <p suppressHydrationWarning>{dateLine.charAt(0).toLocaleUpperCase() + dateLine.slice(1)}</p>
-          {data.subscription.plan.code === 'trial' ? (
-            <p className={data.subscription.trialExpired ? 'error' : 'muted small'}>
-              {data.subscription.trialExpired ? t('dashboard.trialExpired') : t('dashboard.trialEnds', { date: new Intl.DateTimeFormat(locale).format(new Date(data.subscription.trialEndsAt)) })}
-            </p>
-          ) : null}
+          {data.subscription.plan.code === 'free' && (role === 'owner' || role === 'admin') ? <FreePlanLine subscription={data.subscription} /> : null}
           {role === 'owner' || role === 'admin' ? (
             <p className="mn-phrase">{kinds
               ? <><b className={critical ? 'is-hot' : undefined}>{kinds === 1 ? t('morning.headOne') : t('morning.headMany', { n: kinds })}</b> {t('morning.headRest')}</>
@@ -525,5 +521,18 @@ function SiteLead({ data }: { data: Data }) {
       <Weather data={data} />
       <Sites data={data} />
     </>
+  );
+}
+
+/** Spec 097: the free plan has no end; the owner sees where the company stands against its limits. */
+function FreePlanLine({ subscription }: { subscription: { plan: { maxProjects: number | null; maxUsers: number | null }; projects: number; users: number } }) {
+  const { t } = useI18n();
+  const { plan, projects, users } = subscription;
+  const full = (plan.maxProjects !== null && projects >= plan.maxProjects) || (plan.maxUsers !== null && users >= plan.maxUsers);
+  return (
+    <p className={full ? 'notice small free-line' : 'muted small'}>
+      {t('free.line', { projects, maxProjects: plan.maxProjects ?? '∞', users, maxUsers: plan.maxUsers ?? '∞' })}
+      {full ? <> {t('free.atLimit')} <Link to="/app/settings" search={{ tab: 'subscription' }}>{t('free.seePlans')}</Link></> : null}
+    </p>
   );
 }

@@ -32,7 +32,7 @@ Une seule application web (TanStack Start), plusieurs portes :
 
 | Porte | Pour qui | Ce qu'elle fait |
 |---|---|---|
-| **Site** (`/`) | Prospects | Présentation, tarifs dans la devise du pays du visiteur, inscription, essai, demande de rappel |
+| **Site** (`/`) | Prospects | Présentation, tarifs dans la devise du pays du visiteur, inscription en formule gratuite, démo, demande de rappel |
 | **Bureau** (`/app`) | Gérant·e, ingénieur·e, comptable, admin | Projets, terrain, finances, dépenses, documents, planning, clients, alertes, paramètres |
 | **Terrain** (`/field`) | Chefs de chantier | PWA installable, hors-ligne : rapport photo géolocalisé, avancement par phase, imprévus, synchronisation |
 | **Portail client** (`/portal`) | Clients finaux | Avancement, photos, documents, rapports, factures à régler (l'entreprise encaisse elle-même), messages, validation des jalons et des avenants |
@@ -68,7 +68,7 @@ Une seule application web (TanStack Start), plusieurs portes :
 | Comptable | Oui | Pas de double saisie ; export vers son logiciel |
 | Client de la diaspora | Oui, très fort | Photos au moins hebdomadaires ; paiement à distance |
 | Client institutionnel | Peu | Recevoir les PDF par courriel |
-| Autre PME BTP (prospect) | Oui à partir d'environ 10 salariés | Prix en FCFA, import des données existantes, essai gratuit |
+| Autre PME BTP (prospect) | Oui à partir d'environ 10 salariés | Prix en FCFA, import des données existantes, formule gratuite |
 
 Hypothèse à valider avant tout le reste : **un chef de chantier envoie au moins trois rapports par
 semaine pendant un mois** sans relance du bureau.
