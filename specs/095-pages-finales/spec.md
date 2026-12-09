@@ -66,7 +66,7 @@ Settings → 9. Team, Account phone checks. Captures before/after for each, crit
 | Expenses | Head sentence (sites costing more than planned, by CPI); long tables shown 30 at a time | Spent vs billed sentence: the tiles already say it |
 | Site page | Head sentence with the shared rule (done vs time elapsed, reports to validate, next milestone); money badge reads « Finances : critique » so it no longer contradicts « à surveiller »; no orphan panel; report status in words; « voir tout » on reports and incidents; long alert rows clamped to two lines | Incidents grouped by kind: two checklist incidents on different days are two real facts, kept |
 | Clients | Head sentence (who owes, most at risk); risk score beside its bar inside the column; each client's balance summed on the server | Phone cards: the table already scrolls inside its frame |
-| Documents | Head sentence (expired, to fix, expiring) | « Demander le document »: no such feature exists in the core, so no button promising it |
+| Documents | Head sentence (expired, to fix, expiring) | « Demander le document »: no such feature exists in the core, so no button promising it. Spec 100: the Today action that carried this label only opened the document; it now reads « Mettre à jour le document » |
 | Planning | Head sentence (late milestones, the latest) | — |
 | Indicators | Period in words; footnote without a currency word | — |
 | Field crew | « 16 ouvriers sur 5 chantiers »; day rate reads as an amount until clicked | « Retirer » stays on the row: it is reversible (« Réactiver ») |

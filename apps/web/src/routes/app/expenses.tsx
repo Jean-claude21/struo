@@ -59,9 +59,10 @@ function Expenses() {
   const over = data.byProject.filter((project) => project.cpi !== null && project.cpi < 1).sort((a, b) => (a.cpi ?? 1) - (b.cpi ?? 1));
   const segments = data.bySegment;
   const best = [...segments].filter((segment) => segment.marginPct !== null).sort((a, b) => (b.marginPct ?? 0) - (a.marginPct ?? 0))[0];
-  const totalSpent = data.byProject.reduce((sum, project) => sum + Number(project.spentMinor), 0);
-  const totalInvoiced = data.byProject.reduce((sum, project) => sum + Number(project.invoicedMinor), 0);
-  const byCategory = CATEGORIES.map((value) => ({ value, total: data.expenses.filter((expense) => expense.category === value).reduce((sum, expense) => sum + expense.amountMinor, 0) })).filter((item) => item.total > 0);
+  // Spec 100: every total comes from the server, over all expenses.
+  const { spentMinor: totalSpent, invoicedMinor: totalInvoiced, marginMinor, marginPct } = data.summary;
+  const byCategory = CATEGORIES.map((value) => ({ value, total: data.summary.byCategory[value] ?? 0 })).filter((item) => item.total > 0);
+  const groupTotal = (field: string | undefined, key: string) => (field === 'category' ? data.summary.byCategory[key] : field === 'site' ? data.summary.bySite[key] : field === 'supplier' ? data.summary.bySupplier[key] : undefined);
   const exportCsv = (ids: string[]) => {
     const chosen = data.expenses.filter((expense) => ids.includes(expense.id));
     const lines = chosen.map((expense) => [expense.spentOn, expense.projectCode, category(expense.category), expense.label, expense.supplier ?? '', String(expense.amountMinor)].map((cell) => `"${cell.replace(/"/gu, '""')}"`).join(';'));
@@ -80,7 +81,7 @@ function Expenses() {
       <div className="grid kpis">
         <KpiTile label={t('expenses.spent')} value={money(totalSpent)} />
         <KpiTile label={t('expenses.invoiced')} value={money(totalInvoiced)} />
-        <KpiTile icon={TrendingUp} label={t('expenses.margin')} value={totalInvoiced ? `${Math.round(((totalInvoiced - totalSpent) / totalInvoiced) * 100)} %` : '—'} sub={money(totalInvoiced - totalSpent)} subTone={totalInvoiced - totalSpent < 0 ? 'bad' : 'ok'} />
+        <KpiTile icon={TrendingUp} label={t('expenses.margin')} value={marginPct !== null ? `${marginPct} %` : '—'} sub={money(marginMinor)} subTone={marginMinor < 0 ? 'bad' : 'ok'} />
         {best ? <KpiTile icon={PieChart} label={t('exp.best')} value={best.segment} sub={`${best.marginPct} %`} subTone="ok" /> : null}
       </div>
       <div className="grid-main">
@@ -99,7 +100,7 @@ function Expenses() {
             <Donut size={140} thickness={16} label={t('exp.byCategory')} segments={byCategory.map((item) => ({ value: item.total, color: CATEGORY_COLOR[item.value]! }))} center={<span style={{ fontWeight: 700 }}>{compact(totalSpent, locale)}</span>} />
             <div className="stack" style={{ gap: '.35rem' }}>
               {byCategory.map((item) => (
-                <span key={item.value} className="row tight nowrap small"><span className="dot" style={{ ['--c' as string]: CATEGORY_COLOR[item.value] }} /><span className="grow">{category(item.value)}</span><b className="num">{Math.round((item.total / (totalSpent || 1)) * 100)} %</b></span>
+                <span key={item.value} className="row tight nowrap small"><span className="dot" style={{ ['--c' as string]: CATEGORY_COLOR[item.value] }} /><span className="grow">{category(item.value)}</span><b className="num">{data.summary.categoryPct[item.value] ?? 0} %</b></span>
               ))}
             </div>
           </div>
@@ -124,7 +125,11 @@ function Expenses() {
         <ViewToolbar rows={data.expenses} fields={fields} state={view.state} update={view.update} columns saved={view.saved} onSave={view.saveView} onRemoveSaved={view.removeView} onRenameSaved={view.renameView} />
         <DataTable rows={rows} columns={columns} fields={fields} state={view.state} update={view.update} rowId={(row) => row.id}
           empty={<div className="panel"><EmptyState icon={WalletCards} title={t('ui.emptyExpenses')} text={t('ui.emptyExpensesText')} /></div>}
-          groupHeader={(_, groupRows) => <b className="num small">{money(groupRows.reduce((sum, row) => sum + row.amountMinor, 0))}</b>}
+          // Spec 100: the group's total from the server; with a filter on, the visible rows are a part of it, so their count is shown instead.
+          groupHeader={(key, groupRows) => {
+            const total = view.state.filters.length || view.state.q.trim() ? undefined : groupTotal(view.state.group ?? undefined, key);
+            return total !== undefined ? <b className="num small">{money(total)}</b> : <span className="small muted">{t('exp.groupCount', { n: groupRows.length })}</span>;
+          }}
           bulkActions={(ids, clear) => (
             <>
               <button type="button" className="btn small" onClick={() => exportCsv(ids)}><Download size={14} />{t('fin.exportCsv')}</button>

@@ -980,8 +980,8 @@ export const uxFr = {
     action: {
       invoice_overdue: 'Préparer la relance',
       collection_gap: 'Préparer la facture',
-      document_expired: 'Demander le document',
-      document_expiring: 'Demander le document',
+      document_expired: 'Mettre à jour le document',
+      document_expiring: 'Mettre à jour le document',
       document_to_fix: 'Corriger',
       milestone_late: 'Revoir le planning',
       incident_open: 'Décider',
@@ -1189,6 +1189,7 @@ export const uxFr = {
     noReport: 'Aucun rapport',
   },
   exp: {
+    groupCount: '{n} dépense(s)',
     headOver: '{n} chantiers coûtent plus que prévu :', headOverOne: '1 chantier coûte plus que prévu :',
     headWhy: 'La dépense y dépasse la part du budget que vaut l’avancement réalisé.',
     headNone: 'Aucun chantier ne coûte plus que son avancement ne le permet.',
@@ -1674,5 +1675,8 @@ export const uxFr = {
     ended: '{n} affectation(s) terminée(s)',
     sites: 'Chantiers',
     noSite: 'Aucun',
+  },
+  finish: {
+    ofBudget: '{pct} % du budget',
   },
 };

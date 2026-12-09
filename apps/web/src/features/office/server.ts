@@ -487,15 +487,16 @@ export const getInvoicePrint = createServerFn({ method: 'GET' })
 export const getExpenses = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db } = runtime();
-    const [expenses, byProject, bySegment, projects, settings] = await Promise.all([
+    const [expenses, byProject, bySegment, projects, settings, summary] = await Promise.all([
       core.listExpenses(db, actor),
       core.marginByProject(db, actor),
       core.marginBySegment(db, actor),
       core.listProjects(db, actor),
       core.getSettings(db, actor),
+      core.expenseSummary(db, actor),
     ]);
     return {
-      role: actor.role, expenses, byProject, bySegment, currency: settings.currencyCode,
+      role: actor.role, expenses, byProject, bySegment, summary, currency: settings.currencyCode,
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name })),
     };
   }),
@@ -523,6 +524,12 @@ export const getDocuments = createServerFn({ method: 'GET' }).handler(() =>
     ]);
     return {
       role: actor.role, documents, compliance, docTypes: configuration.docTypes, files,
+      // Spec 100: the company-wide compliance, summed here rather than in the browser.
+      complianceTotal: (() => {
+        const required = compliance.reduce((sum, row) => sum + row.required, 0);
+        const valid = compliance.reduce((sum, row) => sum + row.valid, 0);
+        return { required, valid, pct: required ? Math.round((valid * 100) / required) : 0 };
+      })(),
       projects: projects.map((project) => ({ id: project.id, code: project.code, name: project.name })),
     };
   }),
@@ -550,7 +557,17 @@ export const getPlanning = createServerFn({ method: 'GET' }).handler(() =>
       core.listMilestones(db, actor, { late: true }),
       core.listProjects(db, actor),
     ]);
-    return { role: actor.role, gantt: gantt.sites, dependencies: gantt.dependencies, late, projects: projects.map((p) => ({ id: p.id, code: p.code, name: p.name })) };
+    // Spec 100: the page's counts come from here, not from the browser.
+    const milestones = gantt.sites.flatMap((site) => site.milestones);
+    const reached = milestones.filter((milestone) => milestone.status === 'done');
+    const lateOnes = milestones.filter((milestone) => milestone.status === 'late');
+    const stats = {
+      total: milestones.length, reached: reached.length, onTime: reached.filter((milestone) => milestone.delayDays === 0).length,
+      late: lateOnes.length, maxDelay: lateOnes.reduce((max, milestone) => Math.max(max, milestone.delayDays), 0),
+      reachedPct: milestones.length ? Math.round((reached.length * 100) / milestones.length) : 0,
+      onTimePct: reached.length ? Math.round((reached.filter((milestone) => milestone.delayDays === 0).length * 100) / reached.length) : 0,
+    };
+    return { role: actor.role, gantt: gantt.sites, dependencies: gantt.dependencies, late, stats, projects: projects.map((p) => ({ id: p.id, code: p.code, name: p.name })) };
   }),
 );
 

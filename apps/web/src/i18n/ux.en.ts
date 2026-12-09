@@ -981,8 +981,8 @@ export const uxEn: typeof uxFr = {
     action: {
       invoice_overdue: 'Prepare the reminder',
       collection_gap: 'Prepare the invoice',
-      document_expired: 'Ask for the document',
-      document_expiring: 'Ask for the document',
+      document_expired: 'Update the document',
+      document_expiring: 'Update the document',
       document_to_fix: 'Fix',
       milestone_late: 'Review the schedule',
       incident_open: 'Decide',
@@ -1190,6 +1190,7 @@ export const uxEn: typeof uxFr = {
     noReport: 'No report',
   },
   exp: {
+    groupCount: '{n} expense(s)',
     headOver: '{n} sites cost more than planned:', headOverOne: '1 site costs more than planned:',
     headWhy: 'Spending there exceeds the share of budget the progress made is worth.',
     headNone: 'No site costs more than its progress allows.',
@@ -1675,5 +1676,8 @@ export const uxEn: typeof uxFr = {
     ended: '{n} ended assignment(s)',
     sites: 'Sites',
     noSite: 'None',
+  },
+  finish: {
+    ofBudget: '{pct} % of the budget',
   },
 };

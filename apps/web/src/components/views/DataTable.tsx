@@ -112,7 +112,7 @@ export function DataTable<T>({
           <thead>
             <tr>
               {bulkActions ? (
-                <th className="sticky-col" style={{ left: 0 }}>
+                <th className="sticky-col check-col" style={{ left: 0 }}>
                   <input type="checkbox" aria-label={t('views.selectAll')} checked={allOn}
                     ref={(element) => { if (element) element.indeterminate = someOn && !allOn; }}
                     onChange={() => setSelected(allOn ? new Set() : new Set(ids))} />
@@ -160,7 +160,7 @@ export function DataTable<T>({
                   return (
                     <tr key={id} className={selected.has(id) ? 'sel' : ''} onContextMenu={rowMenu ? (event) => setMenu({ row: original, at: menuAt(event) }) : undefined}>
                       {bulkActions ? (
-                        <td className="sticky-col" style={{ left: 0 }}>
+                        <td className="sticky-col check-col" style={{ left: 0 }}>
                           <input type="checkbox" aria-label={t('views.selectRow')} checked={selected.has(id)} onChange={() => toggle(id)} />
                         </td>
                       ) : null}
