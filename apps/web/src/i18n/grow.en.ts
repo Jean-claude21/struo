@@ -360,7 +360,7 @@ export const growEn = {
     title: "Field crew",
     text: "Your workers, who was present on which site, and your subcontractors.",
     today: "Today",
-    onSites: "{n} on {sites} site(s)",
+    onSites: "{n} workers on {sites} sites",
     registered: "Registered workers",
     openSubcontracts: "Ongoing subcontracts",
     tabs: { workers: "Workers", presence: "Presences", subcontracts: "Subcontractors" },

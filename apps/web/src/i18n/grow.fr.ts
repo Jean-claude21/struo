@@ -361,7 +361,7 @@ export const growFr = {
     title: "Équipe terrain",
     text: "Vos ouvriers, qui était présent sur quel chantier, et vos sous-traitants.",
     today: "Aujourd’hui",
-    onSites: "{n} sur {sites} chantier(s)",
+    onSites: "{n} ouvriers sur {sites} chantiers",
     registered: "Ouvriers enregistrés",
     openSubcontracts: "Sous-traitances en cours",
     tabs: { workers: "Ouvriers", presence: "Présences", subcontracts: "Sous-traitants" },

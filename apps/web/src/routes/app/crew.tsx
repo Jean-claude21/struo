@@ -2,7 +2,7 @@
 // lead in the day's report, corrected here), and the subcontractors paid by the job.
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { HardHat, Handshake, Users } from 'lucide-react';
+import { HardHat, Handshake, Pencil, Users } from 'lucide-react';
 import { EmptyState, PageHeader, Panel, Progress, useToast } from '@/components/kit.tsx';
 import { formatMoney, parseMoney, Tabs } from '@/components/ui.tsx';
 import { createSubcontract, getCrew, importWorkers, paySubcontract, saveWorker, setAttendance, updateSubcontract } from '@/features/office/server.ts';
@@ -99,14 +99,8 @@ function Workers({ data }: { data: Data }) {
               <td>{worker.phone ? <a href={`tel:${worker.phone}`}>{worker.phone}</a> : ''}</td>
               {data.canRates ? (
                 <td className="right">
-                  <input key={`${worker.id}-${worker.dayRateMinor ?? ''}`} defaultValue={worker.dayRateMinor === null ? '' : money(worker.dayRateMinor).replace(/[^\d,.\s]/gu, '').trim()}
-                    inputMode="decimal" aria-label={t('crew.rate', { currency: data.currency })} style={{ width: 120, textAlign: 'right' }}
-                    onBlur={(event) => {
-                      const text = event.currentTarget.value.trim();
-                      const minor = text === '' ? null : parseMoney(text, data.currency);
-                      if (text !== '' && minor === null) return;
-                      if (minor !== worker.dayRateMinor) void run(() => saveWorker({ data: { id: worker.id, patch: { dayRateMinor: minor } } }));
-                    }} />
+                  <RateCell key={`${worker.id}-${worker.dayRateMinor ?? ''}`} value={worker.dayRateMinor} currency={data.currency} label={`${t('crew.rate', { currency: data.currency })} · ${worker.name}`}
+                    onSave={(minor) => void run(() => saveWorker({ data: { id: worker.id, patch: { dayRateMinor: minor } } }))} />
                 </td>
               ) : null}
               <td className="right num">{worker.daysLast30}</td>
@@ -117,6 +111,34 @@ function Workers({ data }: { data: Data }) {
         </table></div>
       ) : <div style={{ padding: '1rem' }}><EmptyState icon={Users} title={t('crew.noWorkers')} text={t('crew.noWorkersHint')} /></div>}
     </Panel>
+  );
+}
+
+/**
+ * A day rate reads as an amount; a click (or Enter on the button) opens the field, leaving it saves.
+ * Eighteen open inputs made the list look like a form to fill in.
+ */
+function RateCell({ value, currency, label, onSave }: { value: number | null; currency: string; label: string; onSave: (minor: number | null) => void }) {
+  const { t, locale } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const shown = value === null ? '' : formatMoney(locale, value, currency).replace(/[^\d,.\s]/gu, '').trim();
+  if (!editing) {
+    return (
+      <button type="button" className="rate-read" aria-label={`${label} · ${t('app.edit')}`} onClick={() => setEditing(true)}>
+        <span className="num">{shown || '—'}</span><Pencil size={13} aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <input autoFocus defaultValue={shown} inputMode="decimal" aria-label={label} style={{ width: 120, textAlign: 'right' }}
+      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setEditing(false); }}
+      onBlur={(event) => {
+        const text = event.currentTarget.value.trim();
+        const minor = text === '' ? null : parseMoney(text, currency);
+        setEditing(false);
+        if (text !== '' && minor === null) return;
+        if (minor !== value) onSave(minor);
+      }} />
   );
 }
 

@@ -36,6 +36,7 @@ function rangeOf(search: Search): { from: string; to: string } {
 
 function Indicators() {
   const { t, locale } = useI18n();
+  const longDate = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: '/app/indicators' });
@@ -52,7 +53,7 @@ function Indicators() {
   const preset = search.from ? 'custom' : search.preset ?? '30d';
   return (
     <div className="stack loose">
-      <PageHeader title={t('kpi.title')} text={t('kpi.subtitle', { from: k.period.from, to: k.period.to })}>
+      <PageHeader title={t('kpi.title')} text={t('kpi.subtitle', { from: longDate(k.period.from), to: longDate(k.period.to) })}>
         <a className="btn" href={`/print/report?from=${k.period.from}&to=${k.period.to}`} target="_blank" rel="noreferrer"><FileText size={16} />{t('kpi.report')}</a>
       </PageHeader>
       <div className="row tight">

@@ -1251,6 +1251,7 @@ export const uxFr = {
     stepTrade: 'Métier',
     stepTeam: 'Équipe et chantiers',
     country: 'Pays',
+    currency: 'Devise',
     continue: 'Continuer',
     tradeTitle: 'Comment travaillez-vous ?',
     tradeSub: 'Préréglé pour une entreprise du BTP : retirez ou ajoutez ce qui vous ressemble. Modifiable plus tard dans Paramètres.',
@@ -1352,7 +1353,7 @@ export const uxFr = {
     progress: "Avancement",
     planned: "Prévu",
     projectedMargin: "Marge projetée",
-    definitionsNote: "Survolez ⓘ pour la définition de chaque indicateur. Les montants sont en centimes exacts, calculés par le serveur.",
+    definitionsNote: "Survolez ⓘ pour la définition de chaque indicateur. Les montants sont exacts, calculés par le serveur.",
     def: {
       invoiced: "Total hors taxes des factures émises dans la période.",
       collected: "Total des paiements reçus dans la période (TTC). Taux d’encaissement = encaissé ÷ (encaissé + reste à encaisser).",
@@ -1442,7 +1443,7 @@ export const uxFr = {
   },
   account: {
     title: "Mon compte",
-    subtitle: "Votre nom, votre adresse e-mail, votre mot de passe et vos appareils connectés.",
+    subtitle: "Ce que vous recevez et où, votre adresse e-mail, votre nom, votre mot de passe et vos appareils connectés.",
     addressTitle: "Adresse e-mail",
     verified: "Vérifiée",
     notVerified: "Non vérifiée",

@@ -724,6 +724,11 @@ button.kpi-tile { text-align: left; font: inherit; color: inherit; cursor: point
 /* Clients (spec 095): the risk bar keeps its score beside it inside the column. */
 .cli-risk { display: flex; align-items: center; gap: .5rem; width: 100%; max-width: 150px; }
 .cli-risk .num { width: 2ch; text-align: right; flex: none; }
+/* Crew (spec 095): a day rate reads as an amount until clicked. */
+.rate-read { display: inline-flex; align-items: center; gap: .4rem; background: none; border: 0; padding: .3rem .4rem; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+.rate-read svg { color: var(--ink-faint); }
+.rate-read:hover, .rate-read:focus-visible { background: var(--surface-2); }
+.rate-read:hover svg { color: var(--ink); }
 .also-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .site-head { margin: 0 0 .25rem; }
 .site-head .link-btn { color: var(--brand-dark); text-decoration: underline; text-underline-offset: 2px; }

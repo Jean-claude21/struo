@@ -1252,6 +1252,7 @@ export const uxEn: typeof uxFr = {
     stepTrade: 'Trade',
     stepTeam: 'Team and sites',
     country: 'Country',
+    currency: 'Currency',
     continue: 'Continue',
     tradeTitle: 'How do you work?',
     tradeSub: 'Preset for a construction company: remove or add what fits you. Editable later in Settings.',
@@ -1443,7 +1444,7 @@ export const uxEn: typeof uxFr = {
   },
   account: {
     title: "My account",
-    subtitle: "Your name, e-mail address, password and signed-in devices.",
+    subtitle: "What you receive and where, your e-mail address, name, password and signed-in devices.",
     addressTitle: "E-mail address",
     verified: "Verified",
     notVerified: "Not verified",
