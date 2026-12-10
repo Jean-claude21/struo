@@ -22,7 +22,7 @@ export function CashForecast({ canWrite }: { canWrite: boolean }) {
   if (!data) return <p className="muted">…</p>;
   const { forecast } = data;
   const money = (minor: number) => formatMoney(locale, minor, forecast.currency);
-  const short = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const short = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const run = async (work: () => Promise<unknown>, done: string) => {
     try { await work(); toast({ text: done }); await load(); } catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
   };

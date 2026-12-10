@@ -31,11 +31,11 @@ type Data = Awaited<ReturnType<typeof getDashboard>>;
 const SITE_SHAPE: Record<string, Shape> = { active: 'progress', suspended: 'blocked', done: 'done', pending: 'todo' };
 
 function Today() {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const data = Route.useLoaderData();
   const { viewer } = layout.useLoaderData();
   const first = viewer.name.split(' ')[0];
-  const dateLine = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const dateLine = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone }).format(new Date());
   const role = data.role;
   const mine = alertsFor(data.alerts, role);
   const critical = mine.filter((alert) => alert.severity === 'critical').length;
@@ -92,9 +92,9 @@ function Sites({ data }: { data: Data }) {
 }
 
 function Photos({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const view = usePhotoViewer();
-  const time = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(value));
+  const time = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short', timeZone: zone }).format(new Date(value));
   return (
     <Panel title={t('today.photos')} actions={<Link to="/app/documents" className="btn ghost small">{t('ui.seeAll')}</Link>}>
       {data.insights.photos.length ? (
@@ -128,7 +128,7 @@ function Weather({ data }: { data: Data }) {
               {site.days.length ? site.days.map((day) => (
                 <span key={day.date} className="row tight nowrap small">
                   {wet(day) ? <CloudRain size={15} style={{ color: 'var(--info)' }} /> : <Sun size={15} style={{ color: 'var(--warn)' }} />}
-                  <span style={{ width: 34 }}>{new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'short' }).format(new Date(`${day.date}T12:00:00`))}</span>
+                  <span style={{ width: 34 }}>{new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${day.date}T12:00:00Z`))}</span>
                   <b>{day.max}°</b><span className="faint">{day.rain ? t('today.rain', { n: day.rain }) : t('today.noRain')}</span>
                 </span>
               )) : <span className="faint xsmall">—</span>}
@@ -253,12 +253,12 @@ function MoneyBlock({ data }: { data: Data }) {
   const oldest = overdue.reduce<number | null>((max, alert) => Math.max(max ?? 0, Number(alert.params.days) || 0), null);
   const overduePct = f.receivableMinor > 0 ? Math.round((f.overdueMinor / f.receivableMinor) * 100) : 0;
   const history = data.insights.cash;
-  const monthLabel = (month: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short' }).format(new Date(`${month}-15T12:00:00`));
+  const monthLabel = (month: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`));
   const cumulative = (values: number[]) => values.reduce<number[]>((acc, value) => [...acc, (acc.at(-1) ?? 0) + value], []);
   const collected = cumulative(history.map((item) => item.collected));
   const invoiced = cumulative(history.map((item) => item.invoiced));
   const cash = data.cash;
-  const week = cash ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${cash.lowest.weekFrom}T12:00:00`)) : '';
+  const week = cash ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${cash.lowest.weekFrom}T12:00:00Z`)) : '';
   return (
     <section className="mn-section" aria-labelledby="mn-money">
       <div className="mn-head"><h2 id="mn-money">{t('morning.money')}</h2>

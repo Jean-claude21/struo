@@ -252,11 +252,11 @@ function HomeTab({ snapshot, site, queue, onReport, onFlow, onSite, onOffice }: 
   snapshot: FieldSnapshot; site: FieldProject | null; queue: { type: string; payload: { projectId: string } }[];
   onReport: (siteId: string) => void; onFlow: (flow: Flow, template?: string) => void; onSite: (id: string) => void; onOffice: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   if (!site) return <p className="muted">{t('app.empty')}</p>;
   const now = new Date();
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: zone });
+  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone });
   const weather = weatherLine(t, site, snapshot.rainLimit ?? 60);
   const done = new Set((site.checklistsToday ?? []).filter((run) => run.completed).map((run) => run.name));
   const queued = new Set(queue.filter((item) => item.type === 'report').map((item) => item.payload.projectId));
@@ -397,14 +397,14 @@ function PhotoPicker({ photos, setPhotos, gps, site }: {
   photos: (OutboxPhoto & { url: string })[]; setPhotos: (update: (current: (OutboxPhoto & { url: string })[]) => (OutboxPhoto & { url: string })[]) => void;
   gps: { latitude: number; longitude: number } | null | undefined; site: FieldProject;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="stack">
       <button type="button" onClick={() => input.current?.click()} className="stack" style={{ alignItems: 'center', justifyContent: 'center', gap: '.5rem', minHeight: 200, border: '2px dashed var(--line-strong)', borderRadius: 14, background: 'var(--sunken)', cursor: 'pointer', font: 'inherit', color: 'var(--ink-2)' }}>
         <span style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center', color: '#fff' }}><Camera size={34} /></span>
         <b>{t('field2.tapToShoot')}</b>
-        <span className="faint small">{site.code} · {gps ? `${gps.latitude.toFixed(4)}, ${gps.longitude.toFixed(4)}` : gps === null ? t('fieldApp.gpsUnavailable') : '…'} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date())}</span>
+        <span className="faint small">{site.code} · {gps ? `${gps.latitude.toFixed(4)}, ${gps.longitude.toFixed(4)}` : gps === null ? t('fieldApp.gpsUnavailable') : '…'} · {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date())}</span>
       </button>
       <input ref={input} type="file" accept="image/*" capture="environment" multiple hidden onChange={async (event) => {
         const files = Array.from(event.target.files ?? []);
@@ -459,7 +459,7 @@ function FieldTask({ task }: { task: { id: string; title: string; dueOn: string 
       <button type="button" className="box" aria-label={t('tasks.statuses.done')} disabled={state === 'done' || state === 'sending'} onClick={() => void finish()}>{state === 'done' ? <Check size={16} /> : null}</button>
       <span className="grow">{task.title}{task.priority === 'urgent' ? <b className="bad-text"> · {t('tasks.priorities.urgent')}</b> : null}
         {state === 'offline' ? <span className="faint small" style={{ display: 'block' }}>{t('crew.taskNeedsNetwork')}</span> : null}</span>
-      {task.dueOn ? <span className={`small ${late ? 'bad-text' : 'faint'}`} style={{ whiteSpace: 'nowrap' }}>{t('fieldx.due', { date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${task.dueOn}T12:00:00`)) })}</span> : null}
+      {task.dueOn ? <span className={`small ${late ? 'bad-text' : 'faint'}`} style={{ whiteSpace: 'nowrap' }}>{t('fieldx.due', { date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${task.dueOn}T12:00:00Z`)) })}</span> : null}
     </div>
   );
 }
@@ -898,11 +898,11 @@ function VoiceRecorder({ voice, onChange }: {
 
 /** The site's thread with the office, and the material asked for. Written offline too (outbox). */
 function OfficeTab({ site, queue, canRequest, onQueued }: { site: FieldProject; queue: OutboxItem[]; canRequest: boolean; onQueued: () => Promise<void> }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const [body, setBody] = useState('');
   const [asking, setAsking] = useState(false);
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(value));
+  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const waitingNotes = queue.filter((item): item is Extract<OutboxItem, { type: 'note' }> => item.type === 'note' && item.payload.projectId === site.id);
   const waitingRequests = queue.filter((item): item is Extract<OutboxItem, { type: 'request' }> => item.type === 'request' && item.payload.projectId === site.id);
   const send = async () => {

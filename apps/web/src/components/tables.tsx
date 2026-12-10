@@ -194,7 +194,7 @@ export function UploadButton({ documentId }: { documentId: string }) {
 }
 
 export function MilestoneRows({ milestones, canWrite, showProject }: { milestones: MilestoneView[]; canWrite: boolean; showProject?: boolean }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { run, error } = useAction();
   if (!milestones.length) return <Empty text={t('planning.noMilestones')} />;
   return (
@@ -220,7 +220,7 @@ export function MilestoneRows({ milestones, canWrite, showProject }: { milestone
                 {milestone.action ? <div className="muted small">{milestone.action}</div> : null}
                 {milestone.clientValidatedAt ? (
                   <div className="small" style={{ color: 'var(--ok)' }}>
-                    {t('planning.validatedByClient', { date: new Intl.DateTimeFormat(locale).format(new Date(milestone.clientValidatedAt)) })}
+                    {t('planning.validatedByClient', { date: new Intl.DateTimeFormat(locale, { timeZone: zone }).format(new Date(milestone.clientValidatedAt)) })}
                   </div>
                 ) : milestone.clientValidation ? (
                   <div className="muted small">{t('planning.clientValidation')}</div>

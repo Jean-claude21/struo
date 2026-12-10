@@ -22,7 +22,7 @@ export function Today({ todo, onOpen }: { todo: FounderTodo[]; onOpen: (orgId: s
   const { t, locale, errorText } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const day = (value: string | null) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`)) : '');
+  const day = (value: string | null) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`)) : '');
   const done = async (item: FounderTodo) => {
     try {
       if (item.kind === 'note' && item.orgId) await addCompanyNote({ data: { orgId: item.orgId, body: '', done: true } });
@@ -54,11 +54,11 @@ export function Today({ todo, onOpen }: { todo: FounderTodo[]; onOpen: (orgId: s
 // ---------------------------------------------------------------- notes on a company
 
 export function CompanyNotes({ orgId, notes, onSaved }: { orgId: string; notes: { id: string; body: string; nextOn: string | null; adminName: string | null; createdAt: string }[]; onSaved: () => Promise<void> }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const [body, setBody] = useState('');
   const [nextOn, setNextOn] = useState('');
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(value));
   return (
     <Panel title={t('founder.notes')} sub={t('founder.notesSub')}>
       <form className="stack" style={{ gap: '.4rem' }} onSubmit={async (event) => {
@@ -191,7 +191,7 @@ export function Plans({ plans }: { plans: EditablePlan[] }) {
 }
 
 function PlanEditor({ initial, isNew, onClose }: { initial: Draft; isNew: boolean; onClose: () => void }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(initial);
@@ -279,7 +279,7 @@ function PlanEditor({ initial, isNew, onClose }: { initial: Draft; isNew: boolea
           <Panel title={t('plans.history')} actions={revisions ? null : <button type="button" className="btn ghost small" onClick={async () => setRevisions(await getPlanRevisions({ data: { code: draft.code } }))}><History size={14} />{t('plans.showHistory')}</button>}>
             {revisions ? (revisions.length ? revisions.map((revision) => (
               <div key={revision.id} className="row nowrap small" style={{ borderTop: '1px solid var(--divider)', padding: '.4rem 0' }}>
-                <span className="grow">{new Date(revision.at).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR')} · {revision.adminName ?? ''}{revision.note ? ` · ${revision.note}` : ''}</span>
+                <span className="grow">{new Date(revision.at).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { timeZone: zone })} · {revision.adminName ?? ''}{revision.note ? ` · ${revision.note}` : ''}</span>
                 <button type="button" className="btn ghost small" onClick={async () => {
                   try { await restorePlan({ data: { id: revision.id, confirmCode: draft.code } }); toast({ text: t('plans.restored') }); await router.invalidate(); onClose(); }
                   catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
@@ -316,12 +316,12 @@ function ImpactView({ impact }: { impact: PlanImpact }) {
 type AnnouncementRow = { id: string; title: string; body: string | null; level: 'info' | 'warning'; startsAt: string; endsAt: string | null; emailedAt: string | null };
 
 export function Announcements({ items }: { items: AnnouncementRow[] }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [form, setForm] = useState({ title: '', body: '', level: 'info' as 'info' | 'warning', endsOn: '', email: false });
   const live = (item: AnnouncementRow) => new Date(item.startsAt) <= new Date() && (!item.endsAt || new Date(item.endsAt) > new Date());
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(value));
   return (
     <div className="grid-main">
       <Panel title={t('announce.new')} sub={t('announce.sub')}>
@@ -360,9 +360,9 @@ export function Announcements({ items }: { items: AnnouncementRow[] }) {
 type FeedbackRow = { id: string; orgId: string; company: string; userName: string | null; email: string | null; kind: 'problem' | 'idea'; body: string; page: string | null; handledAt: string | null; createdAt: string };
 
 export function Feedback({ items, onOpen }: { items: FeedbackRow[]; onOpen: (orgId: string) => void }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const router = useRouter();
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value));
   return (
     <Panel title={t('feedback.consoleTitle')} sub={t('feedback.consoleSub')} flush>
       {items.length ? <ul className="claims">{items.map((item) => (
@@ -393,13 +393,13 @@ type KeyRow = { id: string; name: string; masked: string; readOnly: boolean; cre
 type Connection = { userId: string; clientId: string; clientName: string; email: string; readOnly: boolean; createdAt: string };
 
 export function McpAccess({ keys, url, connections }: { keys: KeyRow[]; url: string; connections: Connection[] }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState('');
   const [readOnly, setReadOnly] = useState(true);
   const [shown, setShown] = useState<string | null>(null);
-  const when = (value: string | null) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+  const when = (value: string | null) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value)) : '—');
   return (
     <div className="stack">
     <Panel title={t('pmcp.oauthTitle')} sub={t('pmcp.oauthSub')}>

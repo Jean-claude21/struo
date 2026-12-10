@@ -65,7 +65,7 @@ function Projects() {
   const rows = applyView(tabbed, fields, view.state);
   const plannedOf = (row: Row) => {
     if (!row.startDate || !row.endDate) return null;
-    const start = new Date(`${row.startDate}T12:00:00`).getTime(); const end = new Date(`${row.endDate}T12:00:00`).getTime();
+    const start = new Date(`${row.startDate}T12:00:00Z`).getTime(); const end = new Date(`${row.endDate}T12:00:00Z`).getTime();
     if (end <= start) return null;
     return Math.max(0, Math.min(100, Math.round(((Date.now() - start) / (end - start)) * 100)));
   };

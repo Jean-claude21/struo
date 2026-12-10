@@ -26,7 +26,7 @@ function ReportPrint() {
   const ratio = (value: number | null | undefined) => (value === null || value === undefined ? '—' : new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value));
   const decimal = (value: number) => new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: value % 1 ? 1 : 0 }).format(value);
   const days = (value: number | null) => (value === null ? '—' : t('kpi.days', { n: value }));
-  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value.length === 10 ? `${value}T12:00:00` : value));
+  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value));
   const logo = report.logoKey ? `/api/files/logo/${report.orgId}?v=${encodeURIComponent(report.logoKey.slice(-12))}` : null;
   const rows: [MessageKey, string][] = [
     ...(k.finance ? ([

@@ -17,7 +17,7 @@ export interface Viewer {
   emailVerified: boolean;
   companies: { id: string; name: string; role: Role }[];
   /** The company being worked on (cookie, else the first one). */
-  company: { id: string; name: string; role: Role } | null;
+  company: { id: string; name: string; role: Role; timeZone: string } | null;
   platformAdmin: boolean;
   /** A demonstration company (spec 042): when the visitor's copy expires, null for the seeded demo. */
   demo: { expiresAt: string | null } | null;
@@ -30,11 +30,13 @@ export async function loadViewer(): Promise<Viewer | null> {
   if (!session) return null;
   const companies = await listCompanies(db, session.user.id);
   const chosen = getCookie(ORG_COOKIE);
-  const company = companies.find((candidate) => candidate.id === chosen) ?? companies[0] ?? null;
-  const demoRow = company
-    ? (await runtime().owner.query<{ demo: boolean; expires: string | null }>(
-        'select s.is_demo as demo, d.expires_at as expires from org_settings s left join demo_sandbox d on d.org_id = s.org_id where s.org_id = $1', [company.id])).rows[0]
+  const member = companies.find((candidate) => candidate.id === chosen) ?? companies[0] ?? null;
+  const demoRow = member
+    ? (await runtime().owner.query<{ demo: boolean; expires: string | null; zone: string | null }>(
+        'select s.is_demo as demo, d.expires_at as expires, s.time_zone as zone from org_settings s left join demo_sandbox d on d.org_id = s.org_id where s.org_id = $1', [member.id])).rows[0]
     : undefined;
+  // Spec 102: times are shown in the company's time zone, the same on the server and in the browser.
+  const company = member ? { ...member, timeZone: demoRow?.zone || 'UTC' } : null;
   return {
     userId: session.user.id,
     name: session.user.name,

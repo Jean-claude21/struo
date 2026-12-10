@@ -6,8 +6,8 @@ import { useI18n } from '@/i18n/index.tsx';
 const ROLES = [['owner', 'demo.roles.owner'], ['engineer', 'demo.roles.engineer'], ['site_lead', 'demo.roles.site_lead'], ['accountant', 'demo.roles.accountant'], ['client', 'demo.roles.client']] as const;
 
 export function DemoBar({ role, expiresAt }: { role: string; expiresAt: string | null }) {
-  const { t, locale } = useI18n();
-  const until = expiresAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(new Date(expiresAt)) : null;
+  const { t, locale, zone } = useI18n();
+  const until = expiresAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit', weekday: 'short', timeZone: zone }).format(new Date(expiresAt)) : null;
   return (
     <div className="demo-bar" role="region" aria-label={t('demo.barLabel')}>
       <span className="demo-pill">{t('demo.pill')}</span>
