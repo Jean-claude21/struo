@@ -74,9 +74,10 @@ export function Badge({ tone, children }: { tone?: string; children: ReactNode }
 }
 
 export function Progress({ value }: { value: number }) {
+  const { t } = useI18n();
   return (
     <div className="row" style={{ gap: '.5rem', flexWrap: 'nowrap' }}>
-      <div className="progress grow" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <div className="progress grow" role="progressbar" aria-label={t('projects.progress')} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
       <span className="small nowrap">{value} %</span>

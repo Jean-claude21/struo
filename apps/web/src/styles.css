@@ -44,7 +44,7 @@
   /* status */
   --ok: #3d704e;
   --ok-soft: #e3ece2;
-  --warn: #9a6200;
+  --warn: #875600;
   --warn-soft: #f6ecd4;
   --bad: #9f1d3f;
   --bad-soft: #f8e3e8;
@@ -1153,7 +1153,7 @@ input[type='range'] { accent-color: var(--brand); min-height: 32px; padding: 0; 
 @media print { .print-page h2 { break-after: avoid; } .print-page tr { break-inside: avoid; } }
 /* demo bar (spec 042) */
 .demo-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; padding: .5rem max(16px, env(safe-area-inset-right, 0px)) .5rem max(16px, env(safe-area-inset-left, 0px)); background: #202820; color: #eceee6; font-size: .84rem; }
-.demo-pill { background: #d94d20; color: #fff; font-weight: 700; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; padding: .15rem .5rem; border-radius: 3px; }
+.demo-pill { background: #b23f17; color: #fff; font-weight: 700; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; padding: .15rem .5rem; border-radius: 3px; }
 .demo-text { color: #c9cbcd; }
 .demo-roles { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
 .demo-roles a { color: #eceee6; text-decoration: none; padding: .15rem .55rem; border-radius: 999px; border: 1px solid #3a443a; }
@@ -2367,7 +2367,7 @@ th { letter-spacing: 0; }
 .sidebar :focus-visible { outline-color: #ed5a32; }
 /* Spec 094 : le matin préparé. Un seul orange (blocage, action principale), l'ambre pour ce qui est à
    surveiller, le neutre pour le reste ; le bâtiment d'avancement comme signature. */
-:root { --b-line: #1c221e; --b-top: #ffffff; --b-right: #e8e9e2; --b-left: #ced3c7; --b-slope: #8c6a55; --b-back: #b08e78; --b-rest: rgba(28, 34, 30, .42); --b-plot: rgba(28, 34, 30, .03); --b-open: #39443d; --b-glass: #9fb4ae; --hot: #b9461e; --hot-soft: #f6e6dc; }
+:root { --b-line: #1c221e; --b-top: #ffffff; --b-right: #e8e9e2; --b-left: #ced3c7; --b-slope: #8c6a55; --b-back: #b08e78; --b-rest: rgba(28, 34, 30, .42); --b-plot: rgba(28, 34, 30, .03); --b-open: #39443d; --b-glass: #9fb4ae; --hot: #a83f1a; --hot-soft: #f6e6dc; }
 :root[data-theme='dark'] { --b-line: #d7e0da; --b-top: #33463d; --b-right: #263830; --b-left: #1c2b25; --b-slope: #6e5446; --b-back: #4f3e34; --b-rest: rgba(215, 224, 218, .4); --b-plot: rgba(255, 255, 255, .02); --b-open: #0b120f; --b-glass: #3e5a55; --hot: #f08a64; --hot-soft: #36211a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --b-line: #d7e0da; --b-top: #33463d; --b-right: #263830; --b-left: #1c2b25; --b-slope: #6e5446; --b-back: #4f3e34; --b-rest: rgba(215, 224, 218, .4); --b-plot: rgba(255, 255, 255, .02); --b-open: #0b120f; --b-glass: #3e5a55; --hot: #f08a64; --hot-soft: #36211a; } }
 .site-building { display: block; width: 100%; height: auto; overflow: visible; }
@@ -2790,7 +2790,7 @@ th { letter-spacing: 0; }
 .soft .s-crew-stage .s-phone { position:absolute; left:0; bottom:0; width:min(280px,52%); }
 
 /* The one authored moment: switching role wipes the product in from below. */
-.soft .s-stage > *, .soft .s-hero h1, .soft .s-lead-block { animation:s-rise .7s var(--s-out) both; }
+.soft[data-switched] .s-stage > *, .soft[data-switched] .s-hero h1, .soft[data-switched] .s-lead-block { animation:s-rise .7s var(--s-out) both; }
 .soft .s-lead-block { animation-delay:.05s; }
 @keyframes s-rise { from { opacity:0; clip-path:inset(12% 0 0 0 round 14px); transform:translateY(18px); } to { opacity:1; clip-path:inset(0 0 0 0 round 14px); transform:none; } }
 
@@ -2906,3 +2906,15 @@ th { letter-spacing: 0; }
 @media (prefers-reduced-motion:reduce) {
   .soft *, .soft *::before, .soft *::after { animation:none !important; transition:none !important; }
 }
+
+/* Spec 103: install and notification offers float at the bottom (toasts use the right corner). */
+.shell-prompts { position: fixed; left: 1rem; bottom: 1rem; z-index: 45; display: grid; gap: .5rem; width: min(420px, calc(100vw - 2rem)); pointer-events: none; }
+.shell-prompts:empty { display: none; }
+.shell-prompts > * { pointer-events: auto; margin: 0; box-shadow: var(--shadow-pop); }
+/* One offer at a time: notifications come once the install offer is closed. */
+.shell-prompts > * + * { display: none; }
+.shell-prompts .push-prompt { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding-right: .5rem; }
+.shell-prompts .push-prompt > .push-card { box-shadow: none; border: 0; background: transparent; }
+@media (min-width: 861px) { .shell-prompts { left: calc(var(--side-w) + 1rem); } }
+/* Above the tab bar, leaving the feedback button free in the right corner. */
+@media (max-width: 860px) { .shell-prompts { bottom: 4.5rem; left: 1rem; right: 4.25rem; width: auto; } }

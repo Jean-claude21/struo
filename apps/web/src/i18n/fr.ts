@@ -75,6 +75,7 @@ export const fr = {
     license_expired: "Cette licence a expiré.",
     license_already_used: "Cette licence a déjà été utilisée.",
     license_unknown_product: "Cette licence ne correspond à aucune formule Struo.",
+    demo_read_only: "C’est la démo partagée : tout le monde la voit, rien ne s’y modifie. Créez votre espace gratuit pour essayer pour de vrai.",
     licence_locked: "Votre licence est terminée : l’espace est en lecture seule. Renouvelez votre licence dans Paramètres pour continuer.",
     license_store_off: "Le paiement par licence n’est pas encore ouvert.",
     license_store_unreachable: "La boutique de licences ne répond pas : réessayez dans un instant.",

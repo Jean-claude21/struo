@@ -143,12 +143,7 @@ export const growEn = {
   },
   demoLimit: {
     title: "Demo without an account",
-    perDay: "Demos per address and per day (0 = no limit)",
-    limited: "One address may open {n} demo(s) a day. Beyond that, the visitor is asked to come back tomorrow or create their space.",
-    unlimited: "No limit: each address may open as many demos as it wants (150 copies open at the same time at most, to protect the database).",
-    note: "Useful to test yourself or during a presentation. Each demo is a private copy erased after 24 h.",
-    open: "Open without limit",
-    reset: "Reset today's counters",
+    shared: "One demo, the same for every visitor, read-only. It is made again every day and at every new version: nothing to set.",
   },
   leadMail: {
     subject: "New call-back request: {name} ({company})",

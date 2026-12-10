@@ -1,12 +1,13 @@
-// Try Struo without an account (spec 042). A few copies of the demo company are prepared in advance;
-// a visitor receives one for 24 hours, alone, and moves between the roles (manager, engineer, site
-// lead, accountant, client) without typing anything. Nothing leaves a demo company (no e-mail, no
-// WhatsApp), its assistant has a tiny budget, and the copy is deleted with its accounts at expiry.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+// Try Struo without an account (spec 042, shared since spec 103). One copy of the demo company is
+// prepared in advance and every visitor opens the same one, read-only: they move between the roles
+// (manager, engineer, site lead, accountant, client) without typing anything. Nothing leaves a demo
+// company (no e-mail, no WhatsApp), its assistant has a tiny budget, and the copy is made again
+// every day and at every new version.
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { hashPassword } from 'better-auth/crypto';
-import { DomainError, demoPerDay } from '@struo/core';
+import { DomainError } from '@struo/core';
 import { DEMO_NAME, seedDemoCompany } from '../../scripts/demo-company.ts';
 import { reportError } from './monitor.server.ts';
 import type { Runtime } from './runtime.server.ts';
@@ -14,10 +15,6 @@ import type { Runtime } from './runtime.server.ts';
 export const DEMO_ROLES = ['owner', 'engineer', 'site_lead', 'accountant', 'client'] as const;
 export type DemoRole = (typeof DEMO_ROLES)[number];
 const LOCK = 727102;
-const TTL_HOURS = 24;
-// Mobile operators share one address between many people: a generous limit per address, and a cap
-// on the copies alive at the same time to protect the database.
-const MAX_ACTIVE = 150;
 /** The assistant's budget in a demo copy, in US cents: a few questions, no more. */
 const AI_BUDGET_CENTS = 30;
 
@@ -56,7 +53,20 @@ async function deleteSandbox(rt: Runtime, row: Pick<SandboxRow, 'org_id' | 'acco
   await rt.owner.query('delete from "user" where id = any($1)', [row.accounts.map((account) => account.id)]);
 }
 
-/** Deletes expired copies and prepares new ones up to the pool size. One instance at a time. */
+/** How long the shared copy lives before a fresh one replaces it (its dates stay « today »). */
+const FRESH_HOURS = 24;
+/** An older copy stays an hour after its replacement, so visitors inside it are not cut off. */
+const GRACE_HOURS = 1;
+
+const CURRENT = `select org_id, accounts, password_enc, portal_token, expires_at from demo_sandbox
+  where status = 'ready' and version is not distinct from $1 and created_at > now() - make_interval(hours => $2)
+  order by created_at desc limit 1`;
+
+/**
+ * Spec 103: one shared copy that every visitor opens, read-only (see `ensure`). It is made again
+ * after a day or a new version; older copies (and the per-visitor copies of before) are deleted.
+ * One instance at a time; when another instance is already making it, this one returns.
+ */
 export async function refillDemoPool(rt: Runtime): Promise<void> {
   if (!demoAvailable(rt)) return;
   const client = await rt.owner.connect();
@@ -64,15 +74,18 @@ export async function refillDemoPool(rt: Runtime): Promise<void> {
     const { rows } = await client.query<{ locked: boolean }>('select pg_try_advisory_lock($1) as locked', [LOCK]);
     if (!rows[0]?.locked) return;
     try {
-      const expired = await rt.owner.query<SandboxRow>(`select org_id, accounts from demo_sandbox where status = 'assigned' and expires_at < now()`);
-      for (const row of expired.rows) await deleteSandbox(rt, row).catch((error: unknown) => reportError(error, { where: 'demo:delete', orgId: row.org_id }));
-      // Copies made by an older version, still waiting for a visitor, are made again (no stale demo after a deploy).
-      if (rt.env.APP_VERSION) {
-        const stale = await rt.owner.query<SandboxRow>(`select org_id, accounts from demo_sandbox where status = 'ready' and version is distinct from $1`, [rt.env.APP_VERSION]);
-        for (const row of stale.rows) await deleteSandbox(rt, row).catch((error: unknown) => reportError(error, { where: 'demo:stale', orgId: row.org_id }));
+      const version = rt.env.APP_VERSION || null;
+      let current = (await rt.owner.query<SandboxRow>(CURRENT, [version, FRESH_HOURS])).rows[0];
+      if (!current) {
+        await createSandbox(rt);
+        current = (await rt.owner.query<SandboxRow>(CURRENT, [version, FRESH_HOURS])).rows[0];
       }
-      const readyCount = async () => (await rt.owner.query<{ n: number }>(`select count(*)::int as n from demo_sandbox where status = 'ready'`)).rows[0]!.n;
-      for (let round = 0; round < rt.env.DEMO_POOL && (await readyCount()) < rt.env.DEMO_POOL; round += 1) await createSandbox(rt);
+      const old = await rt.owner.query<SandboxRow>(
+        `select org_id, accounts from demo_sandbox where org_id <> $1
+          and ((status = 'assigned' and expires_at < now())
+            or (status = 'ready' and (select created_at from demo_sandbox where org_id = $1) < now() - make_interval(hours => $2)))`,
+        [current?.org_id ?? '', GRACE_HOURS]);
+      for (const row of old.rows) await deleteSandbox(rt, row).catch((error: unknown) => reportError(error, { where: 'demo:delete', orgId: row.org_id }));
     } finally {
       await client.query('select pg_advisory_unlock($1)', [LOCK]);
     }
@@ -81,46 +94,27 @@ export async function refillDemoPool(rt: Runtime): Promise<void> {
   }
 }
 
-const visitorHash = (rt: Runtime, visitor: string) => createHash('sha256').update(`demo:${rt.env.BETTER_AUTH_SECRET}:${visitor}`).digest('hex');
-
-/** Gives a visitor their own copy (prepared in advance, or made now when none is ready). */
-export async function claimSandbox(rt: Runtime, visitor: string): Promise<SandboxRow> {
+/** The shared copy (made now, once, when none is ready: every visitor then waits for the same one). */
+export async function claimSandbox(rt: Runtime): Promise<SandboxRow> {
   if (!demoAvailable(rt)) throw new DomainError('demo_unavailable', 409);
-  const hash = visitorHash(rt, visitor);
-  const recent = await rt.owner.query<{ n: number }>(`select count(*)::int as n from demo_sandbox where visitor_hash = $1 and assigned_at > now() - interval '1 day'`, [hash]);
-  // Spec 072: the founder sets the limit in the console (0: no limit).
-  const perDay = await demoPerDay(rt.owner);
-  if (perDay > 0 && recent.rows[0]!.n >= perDay) {
-    // Limit reached: give back this address's newest live copy rather than a dead end. Only refuse
-    // when none is left (the limit still caps how many copies one address can create).
-    const live = await rt.owner.query<SandboxRow>(
-      `select org_id, accounts, password_enc, portal_token, expires_at from demo_sandbox
-        where visitor_hash = $1 and status = 'assigned' and expires_at > now() order by assigned_at desc limit 1`, [hash]);
-    if (live.rows[0]) return live.rows[0];
-    throw new DomainError('demo_limit', 409);
+  const version = rt.env.APP_VERSION || null;
+  const ready = (await rt.owner.query<SandboxRow>(CURRENT, [version, FRESH_HOURS])).rows[0];
+  if (ready) return ready;
+  // Another visitor may be making it: wait for the lock holder, then read it.
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    await refillDemoPool(rt);
+    const made = (await rt.owner.query<SandboxRow>(CURRENT, [version, FRESH_HOURS])).rows[0];
+    if (made) return made;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
   }
-  const active = await rt.owner.query<{ n: number }>(`select count(*)::int as n from demo_sandbox where status = 'assigned' and expires_at > now()`);
-  if (active.rows[0]!.n >= MAX_ACTIVE) throw new DomainError('demo_unavailable', 409);
-  const claim = (orgId: string | null) => rt.owner.query<SandboxRow>(
-    `update demo_sandbox set status = 'assigned', visitor_hash = $1, assigned_at = now(), expires_at = now() + make_interval(hours => $2)
-      where org_id = coalesce($3, (select org_id from demo_sandbox where status = 'ready' and version is not distinct from $4 order by created_at limit 1 for update skip locked))
-        and status = 'ready'
-      returning org_id, accounts, password_enc, portal_token, expires_at`, [hash, TTL_HOURS, orgId, rt.env.APP_VERSION || null]);
-  // Only a copy made by this version: right after a deploy, older copies wait to be made again.
-  let claimed = (await claim(null)).rows[0];
-  // None ready: make one now and give it to this visitor only.
-  if (!claimed) claimed = (await claim(await createSandbox(rt))).rows[0];
-  // Prepare the next visitor's copy without making this one wait.
-  void refillDemoPool(rt).catch((error: unknown) => reportError(error, { where: 'demo:refill' }));
-  if (!claimed) throw new DomainError('demo_unavailable', 409);
-  return claimed;
+  throw new DomainError('demo_unavailable', 409);
 }
 
 /** The copy a signed-in demo account belongs to, if any. */
 export async function sandboxOfUser(rt: Runtime, userId: string): Promise<SandboxRow | null> {
   const { rows } = await rt.owner.query<SandboxRow>(
     `select d.org_id, d.accounts, d.password_enc, d.portal_token, d.expires_at from demo_sandbox d
-      join member m on m."organizationId" = d.org_id where m."userId" = $1 and d.status = 'assigned' and d.expires_at > now() limit 1`, [userId]);
+      join member m on m."organizationId" = d.org_id where m."userId" = $1 and (d.status = 'ready' or d.expires_at > now()) limit 1`, [userId]);
   return rows[0] ?? null;
 }
 
@@ -134,4 +128,16 @@ export function accountFor(sandbox: SandboxRow, role: Exclude<DemoRole, 'client'
 export async function outboundAllowed(rt: Runtime, orgId: string): Promise<boolean> {
   const { rows } = await rt.owner.query<{ demo: boolean }>('select is_demo as demo from org_settings where org_id = $1', [orgId]);
   return !rows[0]?.demo;
+}
+
+const demoCompanies = new Map<string, boolean>();
+
+/** Spec 103: the client space of the shared demo is read-only too (it writes without a member). */
+export async function refuseInDemo(rt: Runtime, orgId: string): Promise<void> {
+  let demo = demoCompanies.get(orgId);
+  if (demo === undefined) {
+    demo = !(await outboundAllowed(rt, orgId));
+    demoCompanies.set(orgId, demo);
+  }
+  if (demo) throw new DomainError('demo_read_only', 403);
 }

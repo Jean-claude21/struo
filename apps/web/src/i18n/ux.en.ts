@@ -1597,8 +1597,7 @@ export const uxEn: typeof uxFr = {
   demo: {
     barLabel: "Demo mode",
     pill: "Demo",
-    barText: "Fictional company, yours alone until {until} · nothing is sent",
-    barTextShared: "Fictional demo company · nothing is sent",
+    barTextShared: "Fictional company, the same for everyone · read-only · nothing is sent",
     seeAs: "See as",
     roles: {
       owner: "Manager",
@@ -1610,7 +1609,7 @@ export const uxEn: typeof uxFr = {
     create: "Create my space",
     page: {
       eyebrow: "Demo, no account",
-      title: "Step into a real construction company. It is fictional, and yours alone.",
+      title: "Step into a real construction company. It is fictional, and the same for everyone.",
       lead: "Kekeli Construction has 9 sites, a team of 7 and a year of history. Choose whose eyes to look through: you can switch at any time.",
       ownerTitle: "See all my sites at a glance",
       ownerBody: "The « Today » screen, delays, unpaid invoices, indicators.",
@@ -1619,10 +1618,9 @@ export const uxEn: typeof uxFr = {
       clientTitle: "Follow my house like a parcel",
       clientBody: "Photos, milestones to sign and payment, on the client side.",
       open: "Open the demo",
-      preparing: "Preparing your company…",
+      preparing: "Opening the demo…",
       alsoAs: "Or see as:",
-      note: "Your copy is private and deleted after 24 hours. No e-mail or WhatsApp message is sent. No personal data asked.",
-      errLimit: "You already opened several demos today. Come back tomorrow, or create your space: it is free for 2 sites and 5 people.",
+      note: "Every visitor sees the same company, read-only: you can look at everything, nothing in it changes. No e-mail or WhatsApp message is sent. No personal data asked.",
       errUnavailable: "The demo is unavailable for a moment. Try again in a minute.",
     },
   },

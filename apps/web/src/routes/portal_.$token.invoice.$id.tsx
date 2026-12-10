@@ -5,9 +5,10 @@ import { ArrowLeft, Download } from 'lucide-react';
 import { InvoiceSheet } from '@/components/InvoiceSheet.tsx';
 import { getPortalInvoice } from '@/features/portal/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/portal_/$token/invoice/$id')({
-  loader: ({ params }) => getPortalInvoice({ data: { token: params.token, id: params.id } }),
+  loader: ({ params }) => known(getPortalInvoice({ data: { token: params.token, id: params.id } })),
   head: () => ({ meta: [{ name: 'robots', content: 'noindex' }, { name: 'referrer', content: 'no-referrer' }] }),
   component: PortalInvoice,
 });

@@ -3,13 +3,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { getSiteDay } from '@/features/office/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 type Search = { project: string; day: string };
 
 export const Route = createFileRoute('/print/journal')({
   validateSearch: (search: Record<string, unknown>): Search => ({ project: String(search.project ?? ''), day: String(search.day ?? '') }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => getSiteDay({ data: { projectId: deps.project, day: deps.day } }),
+  loader: ({ deps }) => known(getSiteDay({ data: { projectId: deps.project, day: deps.day } })),
   component: JournalPrint,
 });
 

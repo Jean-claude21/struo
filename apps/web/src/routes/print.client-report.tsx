@@ -3,11 +3,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { ClientReportView } from '@/components/ClientReportView.tsx';
 import { getClientReport } from '@/features/office/server.ts';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/print/client-report')({
   validateSearch: (search: Record<string, unknown>): { id: string } => ({ id: String(search.id ?? '') }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => getClientReport({ data: { id: deps.id } }),
+  loader: ({ deps }) => known(getClientReport({ data: { id: deps.id } })),
   component: ClientReportPrint,
 });
 

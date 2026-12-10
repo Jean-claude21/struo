@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { jsonError } from '@/server/context.server.ts';
 import { runtime } from '@/server/runtime.server.ts';
 import { portalDevice } from './api.portal.$token.file.$id.ts';
+import { refuseInDemo } from '@/server/demo.server.ts';
 
 /**
  * The client validates a milestone by signing with their finger (multipart: `milestoneId`, `signer`,
@@ -17,6 +18,7 @@ export const Route = createFileRoute('/api/portal/$token/sign')({
           const { db, storage } = runtime();
           const link = await portalAccess(db, params.token, portalDevice(request, params.token));
           if (!link || !link.verified) throw new DomainError('portal_link_invalid', 404);
+          await refuseInDemo(runtime(), link.orgId);
           const form = await request.formData();
           const milestoneId = String(form.get('milestoneId') ?? '');
           if (!/^[0-9a-f-]{36}$/iu.test(milestoneId)) throw new DomainError('invalid_input', 422);

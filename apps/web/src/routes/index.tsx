@@ -101,6 +101,9 @@ function Landing() {
   const free = plans.find((plan) => plan.code === 'free');
   const limits = { projects: free?.maxProjects ?? 0, users: free?.maxUsers ?? 0 };
   const [who, setWho] = useState<Who>('boss');
+  // Spec 103: the wipe-in plays when the visitor switches role, not at the first paint (it held the
+  // title at opacity 0 while a phone loaded, which delayed the largest paint).
+  const [switched, setSwitched] = useState(false);
   const [origin, setOrigin] = useState('');
   // Come back as the same person; the link shared on WhatsApp points to this very site.
   useEffect(() => {
@@ -110,13 +113,14 @@ function Landing() {
   const pick = (role: Who) => {
     if (role === who) return;
     setWho(role);
+    setSwitched(true);
     trackEvent('lp-role', { role });
     try { localStorage.setItem(ROLE_KEY, role); } catch { /* private mode */ }
   };
   const share = shareHref(t('lp.free.shareText', { url: origin || '' }));
   const boss = who === 'boss';
   return (
-    <div className="soft" data-role={who}>
+    <div className="soft" data-role={who} data-switched={switched ? '' : undefined}>
       <SiteHeader action={boss
         ? <a className="s-btn s-main" href="/signup" data-umami-event="lp-signup-nav">{t('lp.tryFree')}</a>
         : <a className="s-btn s-main" href="/login" data-umami-event="lp-login-crew-nav">{t('lp.openApp')}</a>} />

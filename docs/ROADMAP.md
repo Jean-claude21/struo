@@ -79,6 +79,7 @@ real external account · ⏳ next.
 | 100 | `100-finitions` | Totals from the server (expenses, documents, planning), long amounts on phones, checkbox mark, honest document action | 🟡 for review | `specs/100-finitions/spec.md` |
 | 101 | `101-landing-soft` | The « soft » landing: the visitor picks their role, real product in euros, pricing and call-back on /tarifs, Umami clicks | 🟡 for review | `specs/101-landing-soft/spec.md` |
 | 102 | `102-pays-langues` | Every country with its currency, the landing in English with its own captures, the demo in euros | 🟡 for review | `specs/102-pays-langues/spec.md` |
+| 103 | `103-launch-hardening` | Capacity (RLS once per query, several server processes), one shared read-only demo, daily backup on Coolify, security headers | 🟡 for review | `specs/103-launch-hardening/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.
