@@ -55,7 +55,8 @@ function Who({ who, pick }: { who: Who; pick: (role: Who) => void }) {
 
 /** The owner's morning: the real screen, three notes that light their spot. */
 function Morning() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = locale === 'en' ? '-en' : '';
   const [lit, setLit] = useState<string | null>(null);
   const shot = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -71,8 +72,8 @@ function Morning() {
         <div className="s-bar" aria-hidden="true"><i /><i /><i /><span>{t('lp.morning.screen')}</span></div>
         <div className="s-pic">
           <picture>
-            <source media="(max-width: 860px)" srcSet={`${IMG}/today-phone.webp`} width={780} height={1688} />
-            <img src={`${IMG}/today-desktop.webp`} width={2880} height={1800} alt={t('lp.morning.alt')} fetchPriority="high" />
+            <source media="(max-width: 860px)" srcSet={`${IMG}/today-phone${en}.webp`} width={780} height={1688} />
+            <img src={`${IMG}/today-desktop${en}.webp`} width={2880} height={1800} alt={t('lp.morning.alt')} fetchPriority="high" />
           </picture>
           {SPOTS.map((spot) => (
             <i key={spot.key} className={`s-spot${lit === spot.key ? ' s-on' : ''}`}
@@ -94,7 +95,8 @@ function Morning() {
 const shareHref = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
 function Landing() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = locale === 'en' ? '-en' : '';
   const { plans } = Route.useLoaderData();
   const free = plans.find((plan) => plan.code === 'free');
   const limits = { projects: free?.maxProjects ?? 0, users: free?.maxUsers ?? 0 };
@@ -149,7 +151,7 @@ function Landing() {
             {boss ? <Morning /> : (
               <div className="s-crew-stage">
                 <figure className="s-photo"><img src="/landing/hero-site-lead.webp" alt={t('lp.crew.photoAlt')} /></figure>
-                <figure className="s-shot s-phone"><img src={`${IMG}/field-phone.webp`} width={780} height={1688} alt={t('lp.crew.fieldAlt')} /></figure>
+                <figure className="s-shot s-phone"><img src={`${IMG}/field-phone${en}.webp`} width={780} height={1688} alt={t('lp.crew.fieldAlt')} /></figure>
               </div>
             )}
           </div>
@@ -160,15 +162,15 @@ function Landing() {
             <h2 id="day-title" className="s-head">{t('lp.day.title1')} <span>{t('lp.day.title2')}</span></h2>
             <div className="s-day-row">
               <article>
-                <figure className="s-shot s-phone s-small"><img src={`${IMG}/field-phone.webp`} width={780} height={1688} alt={t('lp.day.fieldAlt')} loading="lazy" /></figure>
+                <figure className="s-shot s-phone s-small"><img src={`${IMG}/field-phone${en}.webp`} width={780} height={1688} alt={t('lp.day.fieldAlt')} loading="lazy" /></figure>
                 <h3>{t('lp.day.fieldT')}</h3><p>{t('lp.day.field')}</p>
               </article>
               <article>
-                <figure className="s-shot s-crop"><img src={`${IMG}/inbox-desktop.webp`} width={2880} height={1800} alt={t('lp.day.officeAlt')} loading="lazy" /></figure>
+                <figure className="s-shot s-crop"><img src={`${IMG}/inbox-desktop${en}.webp`} width={2880} height={1800} alt={t('lp.day.officeAlt')} loading="lazy" /></figure>
                 <h3>{t('lp.day.officeT')}</h3><p>{t('lp.day.office')}</p>
               </article>
               <article>
-                <figure className="s-shot s-phone s-small"><img src={`${IMG}/portal-phone.webp`} width={780} height={1688} alt={t('lp.day.clientAlt')} loading="lazy" /></figure>
+                <figure className="s-shot s-phone s-small"><img src={`${IMG}/portal-phone${en}.webp`} width={780} height={1688} alt={t('lp.day.clientAlt')} loading="lazy" /></figure>
                 <h3>{t('lp.day.clientT')}</h3><p>{t('lp.day.client')}</p>
               </article>
             </div>

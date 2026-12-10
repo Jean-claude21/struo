@@ -56,7 +56,10 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     if (offset === 0 && date > now) return new Date(now.getTime() - (60 + minute) * 60_000).toISOString();
     return date.toISOString();
   };
+  // Amounts are thought in the original FCFA scale (M = one million) and written in euros (spec 102):
+  // the demo is international, whole euros at the fixed parity.
   const M = 1_000_000;
+  const eur = (amount: number) => Math.round(amount / 655.957) * 100;
 
   async function ensureUser(name: string, email: string): Promise<string> {
     const found = await owner.query<{ id: string }>('select id from "user" where email = $1', [email]);
@@ -94,7 +97,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     for (const row of old.rows) await owner.query('delete from organization where id = $1', [row.id]);
   }
 
-  const { orgId } = await core.createCompany(app, userIds.afi, { name: options.name, countryCode: 'TG', currencyCode: 'XOF', vatBps: 1800, retentionBps: 500, locale: 'fr' });
+  const { orgId } = await core.createCompany(app, userIds.afi, { name: options.name, countryCode: 'FR', currencyCode: 'EUR', vatBps: 2000, retentionBps: 500, locale: 'fr' });
   await owner.query(`update organization set "createdAt" = now() - interval '13 months' where id = $1`, [orgId]);
   for (const [key, , , role] of PEOPLE) {
     if (role === 'owner') continue;
@@ -205,7 +208,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   for (const site of SITES) {
     const { id } = await core.createProject(app, boss, {
       code: site.code, name: site.name, typeId: typeId(site.type), clientId: site.client, managerId: userIds[site.lead], location: site.location,
-      latitude: site.lat, longitude: site.lng, startDate: day(site.start), endDate: day(site.end), status: site.status, budgetMinor: site.budget,
+      latitude: site.lat, longitude: site.lng, startDate: day(site.start), endDate: day(site.end), status: site.status, budgetMinor: eur(site.budget),
     });
     ids[site.code] = id;
     const detail = await core.getProject(app, boss, id);
@@ -220,7 +223,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
       phaseWindows[site.code]!.push([from, to]);
       cursor = to;
       await core.updatePhase(app, boss, phase.id, {
-        budgetMinor: round(site.budget * (PHASE_WEIGHTS[index] ?? 0.1), 100_000), startDate: day(from), endDate: day(to),
+        budgetMinor: eur(round(site.budget * (PHASE_WEIGHTS[index] ?? 0.1), 100_000)), startDate: day(from), endDate: day(to),
       });
     }
   }
@@ -350,7 +353,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
 
   // ---------------------------------------------------------------- invoices, payments, reminders
   async function invoice(code: string, kind: 'advance' | 'progress' | 'final', amount: number, issued: number, due: number, label: string, deduction = 0) {
-    return (await core.createInvoice(app, actors.akossiwa, { projectId: ids[code], kind, label, amountMinor: Math.round(amount), deductionMinor: Math.round(deduction), issuedOn: day(issued), dueOn: day(due) })).id;
+    return (await core.createInvoice(app, actors.akossiwa, { projectId: ids[code], kind, label, amountMinor: eur(amount), deductionMinor: eur(deduction), issuedOn: day(issued), dueOn: day(due) })).id;
   }
   async function pay(code: string, invoiceId: string, share: number, on: number, method: (typeof core.PAYMENT_METHODS)[number], reference: string) {
     const net = (await core.listInvoices(app, boss, { projectId: ids[code] })).find((row) => row.id === invoiceId)!.netMinor;
@@ -456,7 +459,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
         amount = Math.min(left, round(left * (0.1 + rnd() * 0.15), 50_000)); detail = `${label} · acompte`;
       }
       if (amount < 50_000) break;
-      await core.addExpense(app, boss, { projectId: ids[site.code], category, label: detail, supplier, amountMinor: Math.round(amount), spentOn: day(site.start + between(2, span)) });
+      await core.addExpense(app, boss, { projectId: ids[site.code], category, label: detail, supplier, amountMinor: eur(amount), spentOn: day(site.start + between(2, span)) });
       left -= amount; expenseCount += 1;
     }
   }
@@ -738,19 +741,19 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   ];
   for (const [site, title, description, amount, days, status] of CHANGES) {
     if (!ids[site]) continue;
-    const { id } = await core.createChangeOrder(app, actors.jean, { projectId: ids[site], title, description, amountMinor: amount, daysAdded: days });
+    const { id } = await core.createChangeOrder(app, actors.jean, { projectId: ids[site], title, description, amountMinor: eur(amount), daysAdded: days });
     if (status !== 'draft') await core.sendChangeOrder(app, actors.jean, id);
     if (status === 'accepted') await core.decideChangeOrder(app, actors.jean, id, { accept: true, decidedBy: site === 'KC-01' ? 'Kodjo Amegah' : 'SCI Les Cocotiers' });
   }
   log(`change orders: ${CHANGES.length}`);
   // Spec 053: the bank balance the owner gave, and supplier bills to pay.
-  await core.setCashBalance(app, boss, { amountMinor: 96_500_000, on: day(-3) });
+  await core.setCashBalance(app, boss, { amountMinor: eur(96_500_000), on: day(-3) });
   if (ids['KC-01']) {
-    await core.createSupplierBill(app, boss, { projectId: ids['KC-01'], supplier: 'Cimenterie Exemple', label: 'Ciment, livraison du 14', reference: 'FA-3391', category: 'materials', amountMinor: 2_150_000, issuedOn: day(-20), dueOn: day(-2) });
-    await core.createSupplierBill(app, boss, { projectId: ids['KC-01'], supplier: 'Tuiles & Toitures (fictif)', label: 'Tuiles et faîtières', category: 'materials', amountMinor: 4_800_000, issuedOn: day(-5), dueOn: day(12) });
+    await core.createSupplierBill(app, boss, { projectId: ids['KC-01'], supplier: 'Cimenterie Exemple', label: 'Ciment, livraison du 14', reference: 'FA-3391', category: 'materials', amountMinor: eur(2_150_000), issuedOn: day(-20), dueOn: day(-2) });
+    await core.createSupplierBill(app, boss, { projectId: ids['KC-01'], supplier: 'Tuiles & Toitures (fictif)', label: 'Tuiles et faîtières', category: 'materials', amountMinor: eur(4_800_000), issuedOn: day(-5), dueOn: day(12) });
   }
-  await core.createSupplierBill(app, boss, { supplier: 'Location engins (fictif)', label: 'Mini-pelle, novembre', category: 'equipment', amountMinor: 1_350_000, issuedOn: day(-8), dueOn: day(20) });
-  await core.createSupplierBill(app, boss, { supplier: 'Assurance (fictif)', label: 'Prime décennale, échéance trimestrielle', category: 'fees', amountMinor: 3_200_000, issuedOn: day(-2), dueOn: day(35) });
+  await core.createSupplierBill(app, boss, { supplier: 'Location engins (fictif)', label: 'Mini-pelle, novembre', category: 'equipment', amountMinor: eur(1_350_000), issuedOn: day(-8), dueOn: day(20) });
+  await core.createSupplierBill(app, boss, { supplier: 'Assurance (fictif)', label: 'Prime décennale, échéance trimestrielle', category: 'fees', amountMinor: eur(3_200_000), issuedOn: day(-2), dueOn: day(35) });
 
   // Spec 052: the KC-01 site lead asks for material and writes to the office; the office answers.
   if (ids['KC-01']) {
@@ -809,7 +812,7 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   ];
   const workerIds: Record<string, { id: string; site: string }> = {};
   for (const [name, trade, rate, site] of CREW) {
-    const { id } = await core.saveWorker(app, boss, null, { name, trade, dayRateMinor: rate, phone: `90 ${between(10, 99)} ${between(10, 99)} ${between(10, 99)}` });
+    const { id } = await core.saveWorker(app, boss, null, { name, trade, dayRateMinor: eur(rate), phone: `90 ${between(10, 99)} ${between(10, 99)} ${between(10, 99)}` });
     workerIds[name] = { id, site };
   }
   let presences = 0;
@@ -834,9 +837,9 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   ];
   for (const [site, name, trade, agreed, progress, paid] of SUBS) {
     if (!ids[site]) continue;
-    const { id } = await core.createSubcontract(app, actors.jean, { projectId: ids[site], name, trade, agreedMinor: agreed });
+    const { id } = await core.createSubcontract(app, actors.jean, { projectId: ids[site], name, trade, agreedMinor: eur(agreed) });
     if (progress) await core.updateSubcontract(app, actors.jean, id, { progressPct: progress });
-    if (paid) await core.paySubcontract(app, actors.akossiwa, id, { amountMinor: paid });
+    if (paid) await core.paySubcontract(app, actors.akossiwa, id, { amountMinor: eur(paid) });
   }
   log(`crew: ${CREW.length} workers, ${presences} presences, ${SUBS.length} subcontracts`);
 
