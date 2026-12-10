@@ -209,8 +209,8 @@ function Capabilities({ data }: { data: Data }) {
 }
 
 function Journal({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
-  const when = (iso: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  const { t, locale, zone } = useI18n();
+  const when = (iso: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(iso));
   return (
     <Panel title={t('ai.page.journal')}>
       {data.journal.length ? (

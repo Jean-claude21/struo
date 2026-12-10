@@ -175,7 +175,7 @@ function SiteHead({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
   const delta = planned === null ? null : project.progressPct - planned;
   const toReview = data.reports.filter((report) => report.status === 'submitted').length;
   const next = data.milestones.find((milestone) => milestone.status === 'late') ?? data.milestones.find((milestone) => milestone.status !== 'done');
-  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
+  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   return (
     <p className="mn-phrase site-head">
       <b className={group === 'block' ? 'is-hot' : undefined}>{t(`sitex.${group}` as MessageKey)}</b>{' '}
@@ -214,7 +214,7 @@ function Blockers({ data }: { data: Data }) {
 }
 
 function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { project } = data;
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -223,7 +223,7 @@ function Overview({ data, setTab }: { data: Data; setTab: (tab: Tab) => void }) 
   const journal = data.reports.slice(0, 6);
   // Spec 047: every photo of the site in one viewer, newest report first.
   const view = usePhotoViewer();
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value));
   const viewerPhotos = data.reports.flatMap((report) => report.photos.map((photo) => ({
     id: photo.id, url: `/api/files/photo/${photo.id}`, title: [project.code, report.phaseName].filter(Boolean).join(' · '),
     detail: `${report.authorName} · ${when(photo.takenAt)}`, latitude: report.latitude, longitude: report.longitude,
@@ -662,7 +662,7 @@ function PlanningTab({ data }: { data: Data }) {
 }
 
 function PortalTab({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { run, error, busy } = useAction();
   const [created, setCreated] = useState<string | null>(null);
   const canManage = can(data.role, 'portal.manage');
@@ -706,7 +706,7 @@ function PortalTab({ data }: { data: Data }) {
           <span className="grow">
             {link.label ?? '—'}{' '}
             <span className="muted small">
-              {link.lastSeenAt ? t('portalAdmin.lastSeen', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(link.lastSeenAt)) }) : t('portalAdmin.never')}
+              {link.lastSeenAt ? t('portalAdmin.lastSeen', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(link.lastSeenAt)) }) : t('portalAdmin.never')}
             </span>
           </span>
           {link.revokedAt ? (
@@ -880,7 +880,7 @@ function JournalTab({ projectId }: { projectId: string }) {
   const [day, setDay] = useState(() => todayIso());
   const [journal, setJournal] = useState<Awaited<ReturnType<typeof getSiteDay>> | null>(null);
   useEffect(() => { let live = true; setJournal(null); void getSiteDay({ data: { projectId, day } }).then((value) => { if (live) setJournal(value); }); return () => { live = false; }; }, [projectId, day]);
-  const shift = (days: number) => { const date = new Date(`${day}T12:00:00`); date.setDate(date.getDate() + days); setDay(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`); };
+  const shift = (days: number) => { const date = new Date(`${day}T12:00:00Z`); date.setDate(date.getDate() + days); setDay(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`); };
   return (
     <Panel title={t('journal.title')} actions={(
       <div className="row tight">

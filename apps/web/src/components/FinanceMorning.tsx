@@ -9,7 +9,7 @@ import { useRelative } from '@/components/kit.tsx';
 import { formatMoney, formatMoneyShort } from '@/components/ui.tsx';
 import { useI18n } from '@/i18n/index.tsx';
 
-const shortDate = (locale: string, value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
+const shortDate = (locale: string, value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
 
 /** The sentence: what is overdue, and whether the cash goes under the cushion. */
 export function FinanceSentence({ overdueMinor, overdueCount, cash, currency }: { overdueMinor: number; overdueCount: number; cash: CashForecast | null; currency: string }) {
@@ -38,7 +38,7 @@ export function CashCurve({ cash }: { cash: CashForecast }) {
   const area = `${line} L${x(points.length - 1).toFixed(1)},${y(min).toFixed(1)} L${x(0).toFixed(1)},${y(min).toFixed(1)} Z`;
   const short = (minor: number) => formatMoneyShort(locale, minor, cash.currency);
   const week = active !== null && active > 0 ? cash.weeks[active - 1]! : null;
-  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   return (
     <figure className="fx-curve">
       <div className="fx-figures">

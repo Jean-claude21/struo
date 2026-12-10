@@ -20,7 +20,7 @@ const lastWeek = () => {
 };
 
 export function ClientReportTab({ projectId, initialId }: { projectId: string; initialId?: string }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const [tab, setTab] = useState<Tab | null>(null);
   const [selected, setSelected] = useState<string | null>(initialId ?? null);
@@ -32,8 +32,8 @@ export function ClientReportTab({ projectId, initialId }: { projectId: string; i
     setSelected((current) => select ?? current ?? value.reports.find((item) => item.status === 'draft')?.id ?? value.reports[0]?.id ?? null);
   };
   useEffect(() => { void load(); }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value));
-  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(value));
+  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const create = async () => {
     setBusy(true);
     try { const { id } = await createClientReport({ data: { projectId, ...range } }); await load(id); }
@@ -80,7 +80,7 @@ export function ClientReportTab({ projectId, initialId }: { projectId: string; i
 }
 
 function ReportEditor({ id, tab, onChanged, onDeleted }: { id: string; tab: Tab | null; onChanged: (id: string) => Promise<void>; onDeleted: () => Promise<void> }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [view, setView] = useState<'write' | 'preview'>('write');
@@ -89,7 +89,7 @@ function ReportEditor({ id, tab, onChanged, onDeleted }: { id: string; tab: Tab 
   useEffect(() => { void reload(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!draft) return <Panel title="…"><p className="muted">…</p></Panel>;
   const sent = draft.status === 'sent';
-  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
+  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const run = async (key: string, work: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try { await work(); await reload(); if (done) toast({ text: done }); }
@@ -113,7 +113,7 @@ function ReportEditor({ id, tab, onChanged, onDeleted }: { id: string; tab: Tab 
     if (!window.confirm(t('reportDraft.removeConfirm'))) return;
     void run('remove', async () => { await deleteClientReport({ data: { id } }); await onDeleted(); });
   };
-  const title = sent ? t('reportDraft.sentTitle', { date: draft.sentAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(draft.sentAt)) : '' }) : t('reportDraft.editTitle', { from: day(draft.report.period.from), to: day(draft.report.period.to) });
+  const title = sent ? t('reportDraft.sentTitle', { date: draft.sentAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: zone }).format(new Date(draft.sentAt)) : '' }) : t('reportDraft.editTitle', { from: day(draft.report.period.from), to: day(draft.report.period.to) });
   return (
     <Panel title={title} sub={sent ? t('reportDraft.frozen') : (tab?.ai ? t('reportDraft.aiOn') : t('reportDraft.aiOff'))}
       actions={sent ? null : <Seg label={title} value={view} onChange={setView} items={[{ value: 'write', label: t('reportDraft.write') }, { value: 'preview', label: t('reportDraft.previewTab') }]} />}>

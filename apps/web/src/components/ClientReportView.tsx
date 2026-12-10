@@ -11,7 +11,7 @@ const paragraphs = (text: string | null | undefined) => (text ?? '').split(/\n+/
 export function ClientReportView({ report, orgId, photoUrl }: { report: ClientReport; orgId: string; photoUrl: (id: string) => string }) {
   const { t, locale } = useI18n();
   const accent = report.company.accentColor ?? '#b9461e';
-  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
+  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const logo = report.company.logoKey ? `/api/files/logo/${orgId}?v=${encodeURIComponent(report.company.logoKey.slice(-12))}` : null;
   const font = report.company.font === 'serif' ? 'Georgia, "Times New Roman", serif' : 'var(--font)';
   const sections = report.sections ?? {};

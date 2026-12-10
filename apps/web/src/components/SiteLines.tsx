@@ -17,8 +17,8 @@ export type SiteGroup = 'block' | 'watch' | 'ok' | 'done';
 /** Share of the planned time already spent (0–100), or null without dates. */
 export function plannedPct(site: Pick<SiteLine, 'startDate' | 'endDate'>): number | null {
   if (!site.startDate || !site.endDate) return null;
-  const start = new Date(`${site.startDate}T12:00:00`).getTime();
-  const end = new Date(`${site.endDate}T12:00:00`).getTime();
+  const start = new Date(`${site.startDate}T12:00:00Z`).getTime();
+  const end = new Date(`${site.endDate}T12:00:00Z`).getTime();
   if (end <= start) return null;
   return Math.max(0, Math.min(100, Math.round(((Date.now() - start) / (end - start)) * 100)));
 }

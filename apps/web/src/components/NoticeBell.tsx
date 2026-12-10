@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n/index.tsx';
 type Notice = { id: string; kind: string; title: string; body: string | null; url: string | null; createdAt: string; read: boolean };
 
 export function NoticeBell({ className = 'icon-btn' }: { className?: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ items: Notice[]; unread: number }>({ items: [], unread: 0 });
   const box = useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export function NoticeBell({ className = 'icon-btn' }: { className?: string }) {
     if (minutes < 1) return t('notices.now');
     if (minutes < 60) return t('notices.minutes', { n: minutes });
     if (minutes < 24 * 60) return t('notices.hours', { n: Math.round(minutes / 60) });
-    return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(iso));
+    return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: zone }).format(new Date(iso));
   };
   return (
     <div className="notice-bell" ref={box}>

@@ -36,14 +36,16 @@ export function localeFromHeaders(cookie: string | null, acceptLanguage: string 
   return first === 'en' ? 'en' : 'fr';
 }
 
-const I18nContext = createContext<Locale>('fr');
+/** The language and the time zone every date is shown in (spec 102): the company's for a member,
+ * UTC elsewhere. Never the device's: the server must write the same text as the browser. */
+const I18nContext = createContext<{ locale: Locale; zone: string }>({ locale: 'fr', zone: 'UTC' });
 
-export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
-  return <I18nContext.Provider value={locale}>{children}</I18nContext.Provider>;
+export function I18nProvider({ locale, zone = 'UTC', children }: { locale: Locale; zone?: string; children: ReactNode }) {
+  return <I18nContext.Provider value={{ locale, zone }}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {
-  const locale = useContext(I18nContext);
+  const { locale, zone } = useContext(I18nContext);
   const t = (key: MessageKey, params?: Params) => translate(locale, key, params);
   /** A refusal from the server (its message is an error code) in the person's language. */
   const errorText = (error: unknown) => {
@@ -52,5 +54,5 @@ export function useI18n() {
     const text = translate(locale, `errors.${name}`, raw ? (JSON.parse(raw) as Params) : {});
     return text.startsWith('errors.') ? translate(locale, 'errors.generic') : text;
   };
-  return { locale, t, errorText };
+  return { locale, zone, t, errorText };
 }
