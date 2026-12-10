@@ -3079,3 +3079,17 @@ th { letter-spacing: 0; }
 .first-steps-list li.is-next .first-steps-mark { border-color: var(--brand); color: var(--brand); }
 .first-steps-list li.is-done .first-steps-mark { background: var(--ok, #2f7a4b); border-color: transparent; color: #fff; }
 @media (max-width: 640px) { .first-steps-list li { flex-wrap: wrap; } .first-steps-list li .btn { margin-left: 2.25rem; } }
+
+/* spec 099: the team on a site */
+.site-team { list-style: none; margin: 0; padding: 0; display: grid; }
+.site-team-row { display: flex; align-items: center; gap: .65rem; padding: .5rem 0; border-top: 1px solid var(--divider); }
+.site-team-row:first-child { border-top: 0; }
+.site-team-row.is-ended { opacity: .65; }
+.site-team-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); }
+.site-team-who { display: grid; min-width: 0; }
+.site-team-form { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .75rem; align-items: end; padding: .75rem; background: var(--surface-2); border-radius: var(--radius); }
+.site-team-actions { grid-column: 1 / -1; justify-content: flex-end; }
+.site-team-ended summary { cursor: pointer; }
+.person-sites { display: flex; flex-wrap: wrap; gap: .25rem; }
+.person-sites a { text-decoration: none; }
+@media (max-width: 640px) { .site-team-form { grid-template-columns: 1fr; } .site-team-row { flex-wrap: wrap; } .site-team-row > .small { margin-left: 2.3rem; } }

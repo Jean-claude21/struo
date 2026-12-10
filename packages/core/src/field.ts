@@ -16,16 +16,25 @@ export async function fieldSnapshot(db: Db, actor: Actor) {
                                         order by ph.position)
                           from project_phase ph where ph.project_id = p.id), '[]') as phases,
               -- Spec 047: the crew of the last day someone was ticked here, to start from.
+              -- Spec 099: before anyone was ticked, the workers assigned to the site.
               coalesce((select json_agg(a.worker_id) from worker_attendance a where a.project_id = p.id
-                          and a.day = (select max(b.day) from worker_attendance b where b.project_id = p.id)), '[]') as "lastCrew",
+                          and a.day = (select max(b.day) from worker_attendance b where b.project_id = p.id)),
+                       (select json_agg(x.worker_id) from project_assignment x where x.project_id = p.id and x.worker_id is not null
+                          and (x.ends_on is null or x.ends_on >= current_date)), '[]') as "lastCrew",
               -- Spec 094: the site's latest report, so the site lead sees what is done today and what the office said.
               (select json_build_object('id', r.id, 'takenAt', r.taken_at, 'status', r.status, 'reviewNote', r.review_note,
                                         'phaseName', (select ph.name from project_phase ph where ph.id = r.phase_id))
                  from site_report r where r.project_id = p.id order by r.taken_at desc limit 1) as "lastReport"
          from project p join project_progress pp on pp.project_id = p.id
         where p.org_id = $1 and p.archived_at is null and p.status in ('active', 'pending', 'suspended')
+          -- Spec 099: a site lead assigned to some sites sees those (and the ones they manage); one
+          -- assigned nowhere still sees every open site.
+          and ($2 <> 'site_lead'
+               or not exists (select 1 from project_assignment x where x.org_id = $1 and x.user_id = $3 and (x.ends_on is null or x.ends_on >= current_date))
+               or p.manager_id = $3
+               or exists (select 1 from project_assignment x where x.project_id = p.id and x.user_id = $3 and (x.ends_on is null or x.ends_on >= current_date)))
         order by case p.status when 'active' then 0 else 1 end, p.code`,
-      [actor.orgId],
+      [actor.orgId, actor.role, actor.userId],
     );
     const workers = await tx.query<{ id: string; name: string; trade: string | null }>(
       'select id, name, trade from worker where org_id = $1 and active order by name', [actor.orgId]);

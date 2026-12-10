@@ -118,6 +118,8 @@ export const getProjectPage = createServerFn({ method: 'GET' })
           core.listClients(db, actor),
           core.listMembers(db, actor),
         ]);
+      // Spec 099: the site's team and the people who can join it.
+      const [team, workers] = await Promise.all([core.listProjectTeam(db, actor, data.id), core.listWorkers(db, actor, { activeOnly: true })]);
       const [settings, tasks, notes, subcontracts, labour, changeOrders, contract, allAlerts] = await Promise.all([
         core.getSettings(db, actor), core.listTasks(db, actor, { projectId: data.id }), core.listNotes(db, actor, data.id),
         core.listSubcontracts(db, actor, { projectId: data.id }), core.labourByProject(db, actor),
@@ -127,9 +129,19 @@ export const getProjectPage = createServerFn({ method: 'GET' })
       return {
         role: actor.role, userId: actor.userId, project, reports, incidents, invoices, payments, documents, milestones,
         expenses, messages, links, configuration, clients, members, companyName: settings.name, tasks, notes, subcontracts, labour: labour.find((row) => row.projectId === data.id) ?? null, canRates: core.can(actor.role, 'crew.rates'), changeOrders, contract, alerts,
+        team, workers: workers.map((worker) => ({ id: worker.id, name: worker.name, trade: worker.trade })), canAssign: core.can(actor.role, 'projects.write'),
       };
     }),
   );
+
+/** Spec 099: puts a member or a worker on a site (with optional dates), or takes them off. */
+export const assignPerson = createServerFn({ method: 'POST' })
+  .validator(any)
+  .handler(({ data }) => act((actor) => core.assignToProject(runtime().db, actor, data)));
+
+export const unassignPerson = createServerFn({ method: 'POST' })
+  .validator(idOf)
+  .handler(({ data }) => act((actor) => core.unassignFromProject(runtime().db, actor, data.id)));
 
 export const createProject = createServerFn({ method: 'POST' })
   .validator(any)
@@ -774,16 +786,17 @@ const isoDay = (offset = 0) => { const date = new Date(); date.setDate(date.getD
 export const getCrew = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db } = runtime();
-    const [workers, attendance, subcontracts, projects, labour, settings] = await Promise.all([
+    const [workers, attendance, subcontracts, projects, labour, settings, sites] = await Promise.all([
       core.listWorkers(db, actor),
       core.listAttendance(db, actor, { from: isoDay(-13), to: isoDay(0) }),
       core.listSubcontracts(db, actor),
       core.listProjects(db, actor, {}),
       core.labourByProject(db, actor),
       core.getSettings(db, actor),
+      core.sitesByPerson(db, actor),
     ]);
     return {
-      role: actor.role, workers, attendance, subcontracts, labour, currency: settings.currencyCode, today: isoDay(0),
+      role: actor.role, workers, attendance, sites: sites.workers, subcontracts, labour, currency: settings.currencyCode, today: isoDay(0),
       projects: projects.filter((project) => project.status !== 'done').map((project) => ({ id: project.id, code: project.code, name: project.name })),
       canWrite: core.can(actor.role, 'crew.write'), canRates: core.can(actor.role, 'crew.rates'), canPay: core.can(actor.role, 'expenses.write'),
     };
