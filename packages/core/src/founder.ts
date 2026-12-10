@@ -36,7 +36,8 @@ export interface FounderMoney {
   /** Revenue per month and currency over 6 months: subscription payments and licence sales. */
   months: { month: string; currency: string; amountMinor: number; sales: number }[];
   paying: number;
-  trials: number;
+  /** Spec 097: companies on the free plan. */
+  free: number;
   companies: number;
 }
 
@@ -46,7 +47,7 @@ export async function founderMoney(owner: Db): Promise<FounderMoney> {
       `select s.currency_code as currency, coalesce(sum(coalesce(pp.price_minor, case when p.currency_code = s.currency_code then p.price_minor end, 0)), 0)::float8 as "amountMinor",
               count(*)::int as companies
          from org_settings s join plan p on p.code = s.plan_code left join plan_price pp on pp.plan_code = p.code and pp.currency_code = s.currency_code
-        where not s.is_demo and not s.is_internal and s.paid_until > now() and s.plan_code <> 'trial' group by s.currency_code order by 2 desc`),
+        where not s.is_demo and not s.is_internal and s.paid_until > now() group by s.currency_code order by 2 desc`),
     owner.query<{ month: string; currency: string; amountMinor: number; sales: number }>(
       `with sales as (
          select date_trunc('month', sp.paid_at) as month, sp.currency_code as currency, sp.amount_minor::float8 as amount
@@ -59,9 +60,9 @@ export async function founderMoney(owner: Db): Promise<FounderMoney> {
           where not s.is_demo and not s.is_internal and r.redeemed_at > date_trunc('month', now()) - interval '5 months')
        select to_char(month, 'YYYY-MM') as month, currency, sum(amount)::float8 as "amountMinor", count(*)::int as sales
          from sales group by month, currency order by month, currency`),
-    owner.query<{ paying: number; trials: number; companies: number }>(
-      `select count(*) filter (where paid_until > now() and plan_code <> 'trial')::int as paying,
-              count(*) filter (where plan_code = 'trial' and trial_ends_at > now())::int as trials,
+    owner.query<{ paying: number; free: number; companies: number }>(
+      `select count(*) filter (where paid_until > now())::int as paying,
+              count(*) filter (where plan_code = 'free')::int as free,
               count(*)::int as companies
          from org_settings where not is_demo and not is_internal`),
   ]);
@@ -71,7 +72,7 @@ export async function founderMoney(owner: Db): Promise<FounderMoney> {
 // ---------------------------------------------------------------- who to call today
 
 export interface FounderTodo {
-  kind: 'trial_idle' | 'paying_slowing' | 'expiring' | 'expired' | 'lead' | 'feedback' | 'note';
+  kind: 'free_at_limit' | 'paying_slowing' | 'expiring' | 'expired' | 'lead' | 'feedback' | 'note';
   orgId: string | null; name: string; detail: string | null; at: string | null; email: string | null; phone: string | null;
 }
 
@@ -82,14 +83,18 @@ export async function founderTodo(owner: Db): Promise<FounderTodo[]> {
   const real = `join org_settings s on s.org_id = o.id and not s.is_demo and not s.is_internal`;
   const [idle, slowing, expiring, expired, leads, feedback, notes] = await Promise.all([
     owner.query<FounderTodo>(
-      `select 'trial_idle' as kind, o.id as "orgId", o.name, to_char(s.trial_ends_at, 'YYYY-MM-DD') as at, null as detail, ${contact}
-         from organization o ${real}
-        where s.plan_code = 'trial' and s.trial_ends_at between now() and now() + interval '7 days'
-          and not exists (select 1 from site_report r where r.org_id = o.id and r.created_at > now() - interval '7 days')`),
+      // Spec 097: a free company that reached its limit is ready to pay: the founder calls it.
+      `select 'free_at_limit' as kind, o.id as "orgId", o.name, null as at,
+              (select count(*) from project pr where pr.org_id = o.id and pr.archived_at is null and pr.status <> 'done')::int || '/' || p.max_projects || ' · '
+                || (select count(*) from member m where m."organizationId" = o.id)::int || '/' || p.max_users as detail, ${contact}
+         from organization o ${real} join plan p on p.code = s.plan_code
+        where s.plan_code = 'free' and (
+          (select count(*) from project pr where pr.org_id = o.id and pr.archived_at is null and pr.status <> 'done') >= p.max_projects
+          or (select count(*) from member m where m."organizationId" = o.id) >= p.max_users)`),
     owner.query<FounderTodo>(
       `select 'paying_slowing' as kind, o.id as "orgId", o.name, to_char((select max(r.created_at) from site_report r where r.org_id = o.id), 'YYYY-MM-DD') as at, null as detail, ${contact}
          from organization o ${real}
-        where s.paid_until > now() and s.plan_code <> 'trial'
+        where s.paid_until > now()
           and exists (select 1 from site_report r where r.org_id = o.id)
           and not exists (select 1 from site_report r where r.org_id = o.id and r.created_at > now() - interval '14 days')`),
     owner.query<FounderTodo>(
@@ -274,7 +279,7 @@ export async function planIncludes(q: Query, orgId: string, feature: PlanFeature
 export interface EditablePlan {
   code: string; name: string; nameEn: string | null; tagline: string | null; taglineEn: string | null; bullets: string | null; bulletsEn: string | null;
   maxUsers: number | null; maxProjects: number | null; features: string[]; highlight: boolean; public: boolean; position: number; updatedAt: string | null;
-  companies: number; paying: number; trials: number;
+  companies: number; paying: number; free: number;
   prices: { currency: string; priceMinor: number }[];
 }
 
@@ -288,7 +293,7 @@ export async function listEditablePlans(owner: Db): Promise<EditablePlan[]> {
     `select ${planColumns},
             (select count(*) from org_settings s where s.plan_code = p.code and not s.is_demo and not s.is_internal)::int as companies,
             (select count(*) from org_settings s where s.plan_code = p.code and not s.is_demo and not s.is_internal and s.paid_until > now())::int as paying,
-            (select count(*) from org_settings s where s.plan_code = p.code and not s.is_demo and not s.is_internal and s.trial_ends_at > now() and s.paid_until is null)::int as trials,
+            (select count(*) from org_settings s where s.plan_code = p.code and not s.is_demo and not s.is_internal and p.code = 'free')::int as free,
             coalesce((select jsonb_agg(jsonb_build_object('currency', pp.currency_code, 'priceMinor', pp.price_minor) order by pp.currency_code) from plan_price pp where pp.plan_code = p.code), '[]') as prices
        from plan p order by p.position, p.code`);
   return rows;
@@ -359,7 +364,7 @@ export async function savePlan(owner: Db, adminId: string, input: unknown, optio
   const impact = await planImpact(owner, draft);
   const hurts = impact.paying > 0 && (impact.featuresRemoved.length > 0 || impact.overUsers.length > 0 || impact.overProjects.length > 0);
   if (hurts && options.confirmCode !== draft.code) throw new DomainError('plan_confirm_required', 409, { code: draft.code });
-  if (draft.code === 'trial' && !draft.public) throw new DomainError('invalid_input', 422, { field: 'public', detail: 'trial' });
+  if (draft.code === 'free' && !draft.public) throw new DomainError('invalid_input', 422, { field: 'public', detail: 'free' });
   const features = [...CORE_FEATURES, ...draft.features];
   const client = await owner.connect();
   try {

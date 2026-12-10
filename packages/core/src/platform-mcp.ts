@@ -90,13 +90,13 @@ export async function featureGrants(owner: Db, orgId?: string) {
 
 // ---------------------------------------------------------------- reading for assistants and routines
 
-export interface CompanyFilter { plan?: string; status?: 'paying' | 'trial' | 'expired' | 'suspended'; expiresBefore?: string; idleDays?: number; country?: string; q?: string; includeDemo?: boolean; limit?: number }
+export interface CompanyFilter { plan?: string; status?: 'paying' | 'free' | 'expired' | 'suspended'; expiresBefore?: string; idleDays?: number; country?: string; q?: string; includeDemo?: boolean; limit?: number }
 
 /** Companies, filtered (demo excluded unless asked), with their getting-started steps. */
 export async function listCompaniesFor(owner: Db, filter: CompanyFilter = {}) {
-  const { rows } = await owner.query<{ orgId: string; name: string; createdAt: string; plan: string; country: string; currency: string; paidUntil: string | null; trialEndsAt: string | null; suspended: boolean; isDemo: boolean; users: number; projects: number; reports30: number; lastReport: string | null; ownerEmail: string | null }>(
+  const { rows } = await owner.query<{ orgId: string; name: string; createdAt: string; plan: string; country: string; currency: string; paidUntil: string | null; suspended: boolean; isDemo: boolean; users: number; projects: number; reports30: number; lastReport: string | null; ownerEmail: string | null }>(
     `select o.id as "orgId", o.name, to_char(o."createdAt", 'YYYY-MM-DD') as "createdAt", s.plan_code as plan, s.country_code as country, s.currency_code as currency,
-            to_char(s.paid_until, 'YYYY-MM-DD') as "paidUntil", to_char(s.trial_ends_at, 'YYYY-MM-DD') as "trialEndsAt", s.suspended_at is not null as suspended, s.is_demo as "isDemo",
+            to_char(s.paid_until, 'YYYY-MM-DD') as "paidUntil", s.suspended_at is not null as suspended, s.is_demo as "isDemo",
             (select count(*) from member m where m."organizationId" = o.id)::int as users,
             (select count(*) from project p where p.org_id = o.id and p.archived_at is null)::int as projects,
             (select count(*) from site_report r where r.org_id = o.id and r.created_at > now() - interval '30 days')::int as reports30,
@@ -107,11 +107,11 @@ export async function listCompaniesFor(owner: Db, filter: CompanyFilter = {}) {
         and ($1 or (not s.is_demo and not s.is_internal))
         and ($2::text is null or s.plan_code = $2)
         and ($3::text is null
-             or ($3 = 'paying' and s.paid_until > now() and s.plan_code <> 'trial')
-             or ($3 = 'trial' and s.plan_code = 'trial' and s.trial_ends_at > now())
-             or ($3 = 'expired' and ((s.paid_until is not null and s.paid_until < now()) or (s.plan_code = 'trial' and s.trial_ends_at < now())))
+             or ($3 = 'paying' and s.paid_until > now())
+             or ($3 = 'free' and s.plan_code = 'free')
+             or ($3 = 'expired' and s.paid_until is not null and s.paid_until < now())
              or ($3 = 'suspended' and s.suspended_at is not null))
-        and ($4::date is null or coalesce(s.paid_until, s.trial_ends_at) < $4::date)
+        and ($4::date is null or s.paid_until < $4::date)
         and ($5::int is null or not exists (select 1 from site_report r where r.org_id = o.id and r.created_at > now() - make_interval(days => $5::int)))
         and ($6::text is null or s.country_code = upper($6))
         and ($7::text is null or o.name ilike '%' || $7 || '%')
@@ -153,7 +153,7 @@ export async function platformBrief(owner: Db) {
   ]);
   return {
     at: new Date().toISOString(),
-    money: { mrr: money.mrr, paying: money.paying, trials: money.trials, companies: money.companies, revenueByMonth: money.months },
+    money: { mrr: money.mrr, paying: money.paying, free: money.free, companies: money.companies, revenueByMonth: money.months },
     todo: { count: todo.length, items: todo.slice(0, 25) },
     health: { northStar: health.weeks.at(-1) ?? null, activation: health.activation, usage: health.usage, retention: health.retention, conversion: health.conversion, signups30: health.signups30 },
     platform: { jobs: runs.jobs, failedSends7d: runs.failedSends7d, aiThisMonth: runs.aiThisMonth, demo: runs.demo },

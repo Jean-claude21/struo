@@ -169,6 +169,10 @@ export interface CashForecast {
   overdueBillsMinor: number;
   subcontractsLeftMinor: number;
   pace: { labourWeeklyMinor: number; spendingWeeklyMinor: number; paymentTermDays: number };
+  /** Spec 094: the cushion under which the company is short — two weeks of its forecast outgoings. */
+  threshold: { minor: number; weeks: number };
+  /** The first stretch of weeks under that cushion, if any. */
+  below: { from: string; to: string } | null;
 }
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
@@ -236,6 +240,10 @@ export async function cashForecast(db: Db, actor: Actor, weeks = 13): Promise<Ca
     }
     const after = (days: number) => list[Math.min(list.length - 1, Math.ceil(days / 7) - 1)]!.balanceMinor;
     const lowestWeek = list.reduce((low, week) => (week.balanceMinor < low.balanceMinor ? week : low), list[0]!);
+    const cushion = Math.round((list.reduce((sum, week) => sum + week.outMinor, 0) / Math.max(1, list.length)) * 2);
+    const firstBelow = list.findIndex((week) => week.balanceMinor < cushion);
+    let lastBelow = firstBelow;
+    while (firstBelow >= 0 && lastBelow + 1 < list.length && list[lastBelow + 1]!.balanceMinor < cushion) lastBelow += 1;
     return {
       currency,
       start: { balanceMinor: Math.round(startBalance), on: settings?.on ?? null, estimated },
@@ -244,6 +252,8 @@ export async function cashForecast(db: Db, actor: Actor, weeks = 13): Promise<Ca
       lowest: { balanceMinor: lowestWeek.balanceMinor, weekFrom: lowestWeek.from },
       overdueInMinor: num(base.overdue_in), overdueBillsMinor: num(base.overdue_bills), subcontractsLeftMinor: num(base.subcontracts_left),
       pace: { labourWeeklyMinor: labour, spendingWeeklyMinor: spending, paymentTermDays: term },
+      threshold: { minor: cushion, weeks: 2 },
+      below: firstBelow >= 0 ? { from: list[firstBelow]!.from, to: list[lastBelow]!.to } : null,
     };
   });
 }

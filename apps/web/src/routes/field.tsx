@@ -7,10 +7,11 @@ import { NoticeBell } from '@/components/NoticeBell.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera, Check, ChevronRight, ClipboardCheck, CloudRain, CloudSun, FileSignature, FileText, Hammer, HardHat, Home, LogOut, Map as MapIcon,
-  Mic, PackageCheck, RefreshCw, ScanLine, Square, Sun, TriangleAlert, Truck, UserRound, Users, Wind, Wrench, CloudOff, CheckCircle2, X, MessageCircle, Send,
+  Clock, Mic, PackageCheck, RefreshCw, ScanLine, Square, Sun, TriangleAlert, Truck, UserRound, Users, Wind, Wrench, CloudOff, CheckCircle2, X, MessageCircle, Send,
 } from 'lucide-react';
 import { LanguageSwitch } from '@/components/PublicHeader.tsx';
 import { PushToggle } from '@/components/PushToggle.tsx';
+import { InstallPrompt } from '@/components/InstallPrompt.tsx';
 import { SignaturePad, type SignaturePadHandle } from '@/components/SignaturePad.tsx';
 import { authClient } from '@/features/auth/client.ts';
 import { AssistantButton, IntelligenceProvider } from '@/components/Intelligence.tsx';
@@ -22,6 +23,7 @@ import {
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 import { updateTask } from '@/features/office/server.ts';
 import { todayIso } from '@/components/ui.tsx';
+import { SiteBuilding } from '@/components/SiteBuilding.tsx';
 
 export const Route = createFileRoute('/field')({
   ssr: false,
@@ -122,9 +124,12 @@ function FieldApp() {
   }
 
   const pending = queue.length;
-  const pill = online
-    ? <span className={`sync-pill ${pending ? 'wait' : 'ok'}`}>{pending ? <RefreshCw size={13} /> : <Check size={13} />}{pending ? t('fieldApp.pending', { n: pending }) : t('fieldApp.allSent')}</span>
-    : <span className="sync-pill wait"><CloudOff size={13} />{t('fieldApp.offline', { n: pending })}</span>;
+  // Spec 094: the pill only speaks when something waits on the phone; « tout est envoyé » next to
+  // « 3 rapports à envoyer » read as a contradiction.
+  // Offline is said once, by the banner; the pill only counts what waits on the phone.
+  const pill = pending
+    ? <span className="sync-pill wait">{online ? <RefreshCw size={13} /> : <CloudOff size={13} />}{pending === 1 ? t('fieldx.waitingOne') : t('fieldx.waitingMany', { n: pending })}</span>
+    : null;
 
   if (flow && site && snapshot) {
     const close = () => setFlow(null);
@@ -146,11 +151,13 @@ function FieldApp() {
         </div>
         <span className="row tight">{online && snapshot ? <NoticeBell className="icon-btn" /> : null}{online && snapshot ? <AssistantButton /> : null}{pill}</span>
       </header>
+      {!online ? <p className="fc-offline" role="status"><CloudOff size={18} />{t('fieldx.offline')}</p> : null}
       <div className="field-body" style={{ paddingBottom: '9.5rem' }}>
         {!snapshot ? <p className="notice">{t('fieldApp.neverSynced')}</p> : null}
+        <InstallPrompt scope="field" textKey="install.textField" />
         {snapshot ? <LicenceBar access={snapshot.access} canRenew={snapshot.user.role === 'owner' || snapshot.user.role === 'admin'} /> : null}
         {tab === 'home' && snapshot ? (
-          <HomeTab snapshot={snapshot} site={site} onFlow={(next, template) => { if (template) setChecklistTemplate(template); setFlow(next); }} onSite={chooseSite} onOffice={() => setTab('office')} />
+          <HomeTab snapshot={snapshot} site={site} queue={queue} onReport={(id) => { chooseSite(id); setFlow('report'); }} onFlow={(next, template) => { if (template) setChecklistTemplate(template); setFlow(next); }} onSite={chooseSite} onOffice={() => setTab('office')} />
         ) : null}
         {tab === 'sites' ? (
           <div className="stack">
@@ -223,42 +230,126 @@ function weatherLine(t: (key: MessageKey, params?: Record<string, string | numbe
   return { wet, text: wet ? t('field2.weatherRain', { max: day.max, rain: day.rain }) : t('field2.weatherOk', { max: day.max }) };
 }
 
-function HomeTab({ snapshot, site, onFlow, onSite, onOffice }: {
-  snapshot: FieldSnapshot; site: FieldProject | null; onFlow: (flow: Flow, template?: string) => void; onSite: (id: string) => void; onOffice: () => void;
+function sameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** What the site lead still has to do on a site today, from the server and from the phone's outbox. */
+function dayState(site: FieldProject, queued: boolean, now: Date): { kind: 'todo' | 'phone' | 'sent' | 'validated' | 'rejected' | 'suspended' | 'notStarted'; at?: Date } {
+  if (site.status === 'suspended') return { kind: 'suspended' };
+  if (site.status === 'pending') return { kind: 'notStarted' };
+  if (queued) return { kind: 'phone' };
+  const last = site.lastReport;
+  if (last?.status === 'rejected') return { kind: 'rejected', at: new Date(last.takenAt) };
+  if (last && sameDay(new Date(last.takenAt), now)) {
+    const at = new Date(last.takenAt);
+    return { kind: last.status === 'validated' ? 'validated' : 'sent', at };
+  }
+  return { kind: 'todo' };
+}
+
+function HomeTab({ snapshot, site, queue, onReport, onFlow, onSite, onOffice }: {
+  snapshot: FieldSnapshot; site: FieldProject | null; queue: { type: string; payload: { projectId: string } }[];
+  onReport: (siteId: string) => void; onFlow: (flow: Flow, template?: string) => void; onSite: (id: string) => void; onOffice: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (!site) return <p className="muted">{t('app.empty')}</p>;
+  const now = new Date();
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const day = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const weather = weatherLine(t, site, snapshot.rainLimit ?? 60);
   const done = new Set((site.checklistsToday ?? []).filter((run) => run.completed).map((run) => run.name));
-  const toFix = (snapshot.toFix ?? []).filter((report) => report.projectCode === site.code);
-  const others = snapshot.projects.filter((candidate) => candidate.id !== site.id);
+  const queued = new Set(queue.filter((item) => item.type === 'report').map((item) => item.payload.projectId));
+  const ORDER = { rejected: 0, todo: 1, phone: 2, sent: 3, validated: 4, notStarted: 5, suspended: 6 } as const;
+  // What is still to send comes first, the sites with nothing to do last.
+  const lines = snapshot.projects.map((candidate) => ({ site: candidate, state: dayState(candidate, queued.has(candidate.id), now) }))
+    .sort((left, right) => ORDER[left.state.kind] - ORDER[right.state.kind]);
+  const todo = lines.filter((line) => line.state.kind === 'todo' || line.state.kind === 'rejected');
+  // A report sent back is shown on its site's card; only one whose site is not listed here needs its own line.
+  const asks = (snapshot.toFix ?? []).filter((ask) => !snapshot.projects.some((candidate) => candidate.code === ask.projectCode));
+  const firstTodo = todo[0]?.site.id;
+  const canReport = snapshot.user.canReport;
+
+  let head: React.ReactNode;
+  if (todo.length) {
+    head = (
+      <>
+        <b>{todo.length === 1 ? t('fieldx.headOne') : t('fieldx.headMany', { n: todo.length })}</b>
+        {todo.length === 1 ? t('fieldx.headFor', { name: todo[0]!.site.name }) : ''}
+        {asks.length === 1 ? t('fieldx.askOne') : asks.length > 1 ? t('fieldx.askMany', { n: asks.length }) : t('fieldx.headEnd')}
+      </>
+    );
+  } else {
+    head = <b>{asks.length === 1 ? t('fieldx.allDoneAsk') : asks.length > 1 ? t('fieldx.allDoneAskMany', { n: asks.length }) : t('fieldx.allDone')}</b>;
+  }
+
+  const stateLine = (line: (typeof lines)[number]) => {
+    const { kind, at } = line.state;
+    if (kind === 'todo') {
+      const last = line.site.lastReport;
+      return <small className="fc-state is-todo">{t('fieldx.todo')}{last ? <span className="fc-last">{t(last.status === 'validated' ? 'fieldx.lastValidated' : 'fieldx.lastWaiting', { date: day.format(new Date(last.takenAt)) })}</span> : null}</small>;
+    }
+    if (kind === 'phone') return <small className="fc-state is-todo"><CloudOff size={16} />{t('fieldx.onPhone')}</small>;
+    if (kind === 'sent') return <small className="fc-state"><Clock size={16} />{t('fieldx.sentAt', { time: time.format(at!) })}</small>;
+    if (kind === 'validated') return <small className="fc-state is-ok"><CheckCircle2 size={16} />{t('fieldx.validated')}</small>;
+    if (kind === 'rejected') return <small className="fc-state is-back"><TriangleAlert size={16} />{t('fieldx.rejected')}{line.site.lastReport?.reviewNote ? <span className="fc-last">{line.site.lastReport.reviewNote}</span> : null}</small>;
+    return <small className="fc-state">{t(kind === 'suspended' ? 'fieldx.suspended' : 'fieldx.notStarted')}</small>;
+  };
+
   return (
     <div className="stack loose">
-      <PushToggle compact />
-      {weather ? (
-        <span className={`badge ${weather.wet ? 'warn' : 'ok'}`} style={{ alignSelf: 'flex-start', fontSize: '.88rem', padding: '.3rem .7rem' }}>
-          {weather.wet ? <CloudRain size={15} /> : <Sun size={15} />}{weather.text}
-        </span>
-      ) : null}
-      <section className="fh-today">
-        <span className="fh-tag">{t('field2.today')}</span>
-        <b>{site.code} · {site.name}</b>
-        <span className="fh-sub">{site.progressPct} %{site.openIncidents ? ` · ${t('field2.openIncidents', { n: site.openIncidents })}` : ''}</span>
-        <span className="fh-bar"><i style={{ width: `${site.progressPct}%` }} /></span>
+      <header className="fc-head">
+        <p className="fc-date">{day.format(now)}</p>
+        <p className="fc-say">{head}</p>
+      </header>
+
+      {asks.map((ask) => {
+        const target = snapshot.projects.find((candidate) => candidate.code === ask.projectCode);
+        return (
+          <div key={ask.id} className="fc-ask">
+            <MessageCircle size={20} />
+            <span><b>{t('fieldx.sentBack')}</b><small><span className="fc-code">{ask.projectCode}</span> · {ask.reviewNote || t('fieldx.sentBackNoNote')}</small></span>
+            {canReport && target ? <button type="button" className="fc-small" onClick={() => onReport(target.id)}><Camera size={18} />{t('fieldx.redo')}</button> : null}
+          </div>
+        );
+      })}
+
+      <section className="stack" style={{ gap: '.6rem' }} aria-label={t('fieldx.sites')}>
+        <ul className="fc-list">
+          {lines.map((line) => {
+            const kind = line.state.kind;
+            const stopped = kind === 'suspended' || kind === 'notStarted';
+            return (
+              <li key={line.site.id} className={`${kind === 'todo' || kind === 'rejected' ? 'is-todo' : ''} ${stopped ? 'is-stopped' : ''} ${line.site.id === site.id ? 'is-current' : ''}`}>
+                <button type="button" className="fc-site" onClick={() => onSite(line.site.id)} aria-pressed={line.site.id === site.id}>
+                  <SiteBuilding progressPct={line.site.progressPct} size="mini" />
+                  <span className="fc-text"><span className="fc-code">{line.site.code} · {line.site.progressPct} %</span><b>{line.site.name}</b>{stateLine(line)}</span>
+                </button>
+                {canReport && (kind === 'todo' || kind === 'rejected') ? (
+                  <button type="button" className={`fc-big ${line.site.id === firstTodo ? '' : 'is-quiet'}`} onClick={() => onReport(line.site.id)}><Camera size={22} />{t(kind === 'rejected' ? 'fieldx.redoReport' : 'fieldx.makeReport')}</button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       </section>
-      {snapshot.user.canReport ? (
-        <>
-          <button type="button" className="fh-main" onClick={() => onFlow('report')}><Camera size={26} />{t('field2.newReport')}</button>
+
+      <section className="stack" style={{ gap: '.6rem' }}>
+        <span className="fc-on"><b className="fh-h">{t('fieldx.onSite', { code: site.code })}</b><small>{t('fieldx.switchHint')}</small></span>
+        {weather ? (
+          <span className={`badge ${weather.wet ? 'warn' : 'ok'}`} style={{ alignSelf: 'flex-start', fontSize: '.88rem', padding: '.3rem .7rem' }}>
+            {weather.wet ? <CloudRain size={15} /> : <Sun size={15} />}{weather.text}
+          </span>
+        ) : null}
+        {canReport ? (
           <div className="fh-tiles">
             <button type="button" className="fh-tile" onClick={() => onFlow('incident')}><TriangleAlert size={24} />{t('field2.problem')}</button>
             <button type="button" className="fh-tile" onClick={() => onFlow('delivery')}><ScanLine size={24} />{t('field2.scan')}</button>
             <button type="button" className="fh-tile" onClick={() => onFlow('pv')}><FileSignature size={24} />{t('field2.sign')}</button>
-            <button type="button" className="fh-tile" onClick={onOffice}><MessageCircle size={24} />{t('fieldOffice.tab')}</button>
+            <button type="button" className="fh-tile" onClick={onOffice}><MessageCircle size={24} />{t('fieldx.writeOffice')}</button>
           </div>
-        </>
-      ) : null}
-      <section className="stack" style={{ gap: '.55rem' }}>
-        <b className="fh-h">{t('field2.myActions')}</b>
+        ) : null}
+        {(snapshot.templates ?? []).some((template) => appliesToday(template, site)) ? <b className="fh-h">{t('fieldx.checklists')}</b> : null}
         {(snapshot.templates ?? []).filter((template) => appliesToday(template, site)).map((template) => (
           <button key={template.id} type="button" className={`check-row ${done.has(template.name) ? 'on' : ''}`} onClick={() => onFlow('checklist', template.id)} disabled={done.has(template.name)}>
             <span className="box">{done.has(template.name) ? <Check size={16} /> : null}</span>
@@ -266,9 +357,7 @@ function HomeTab({ snapshot, site, onFlow, onSite, onOffice }: {
             {!done.has(template.name) ? <span className="faint small">0/{template.items.length}</span> : null}
           </button>
         ))}
-        {toFix.map((report) => (
-          <div key={report.id} className="notice small"><TriangleAlert size={16} />{t('field2.toFix', { note: report.reviewNote ?? '' })}</div>
-        ))}
+        {(snapshot.tasks ?? []).some((task) => task.projectId === site.id) ? <b className="fh-h">{t('fieldx.tasks')}</b> : null}
         {(snapshot.tasks ?? []).filter((task) => task.projectId === site.id).map((task) => <FieldTask key={task.id} task={task} />)}
         {(snapshot.templates ?? []).filter((template) => template.mode === 'on_demand').length ? (
           <div className="chips">
@@ -278,20 +367,7 @@ function HomeTab({ snapshot, site, onFlow, onSite, onOffice }: {
           </div>
         ) : null}
       </section>
-      {others.length ? (
-        <section className="stack" style={{ gap: '.5rem' }}>
-          <b>{t('field2.otherSites')}</b>
-          {others.map((candidate) => (
-            <button key={candidate.id} type="button" className="site-card" onClick={() => onSite(candidate.id)}>
-              <span className="grow" style={{ minWidth: 0 }}>
-                <strong className="trunc" style={{ display: 'block' }}>{candidate.code} · {candidate.name}</strong>
-                <span className="progress" style={{ marginTop: '.4rem', display: 'block' }}><span style={{ width: `${candidate.progressPct}%` }} /></span>
-              </span>
-              <strong>{candidate.progressPct} %</strong>
-            </button>
-          ))}
-        </section>
-      ) : null}
+      <PushToggle compact />
     </div>
   );
 }
@@ -370,7 +446,7 @@ function appliesToday(template: { required: boolean; mode?: string; phaseName?: 
 
 /** A task given to the site lead (spec 046): mark it done when the network is there. */
 function FieldTask({ task }: { task: { id: string; title: string; dueOn: string | null; status: string; priority: string } }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [state, setState] = useState<'open' | 'sending' | 'done' | 'offline'>('open');
   const late = task.dueOn !== null && task.dueOn < todayIso();
   const finish = async () => {
@@ -383,7 +459,7 @@ function FieldTask({ task }: { task: { id: string; title: string; dueOn: string 
       <button type="button" className="box" aria-label={t('tasks.statuses.done')} disabled={state === 'done' || state === 'sending'} onClick={() => void finish()}>{state === 'done' ? <Check size={16} /> : null}</button>
       <span className="grow">{task.title}{task.priority === 'urgent' ? <b className="bad-text"> · {t('tasks.priorities.urgent')}</b> : null}
         {state === 'offline' ? <span className="faint small" style={{ display: 'block' }}>{t('crew.taskNeedsNetwork')}</span> : null}</span>
-      {task.dueOn ? <span className={`small ${late ? 'bad-text' : 'faint'}`}>{task.dueOn.slice(8, 10)}/{task.dueOn.slice(5, 7)}</span> : null}
+      {task.dueOn ? <span className={`small ${late ? 'bad-text' : 'faint'}`} style={{ whiteSpace: 'nowrap' }}>{t('fieldx.due', { date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${task.dueOn}T12:00:00`)) })}</span> : null}
     </div>
   );
 }

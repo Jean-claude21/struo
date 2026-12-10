@@ -37,19 +37,24 @@ export function alertParams(alert: Alert, t: (key: never, params?: Record<string
   if (typeof params.amount === 'number' && typeof params.currency === 'string') params.amount = formatMoney(locale, params.amount, params.currency);
   if (typeof params.date === 'string') params.date = formatDate(locale, params.date);
   if (alert.kind === 'incident_open' && typeof params.kind === 'string') {
-    params.description = `${t(`field.kinds.${params.kind as 'other'}` as never)} — ${params.description ?? ''}`;
+    // "Autre" adds nothing in front of the description: only a real kind is named.
+    params.description = params.kind === 'other' ? String(params.description ?? '') : `${t(`field.kinds.${params.kind as 'other'}` as never)} — ${params.description ?? ''}`;
   }
   return params;
 }
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, important: 1, warning: 2, info: 3 };
 /** Spec 089: for each site, the most pressing thing it waits on (or nothing). */
+const KIND_RANK: Alert['kind'][] = ['incident_open', 'invoice_overdue', 'document_expired', 'milestone_late', 'collection_gap', 'reports_to_review', 'document_to_fix', 'document_expiring', 'task_late'];
+
 export function waitingBySite(alerts: Alert[]): Map<string, Alert> {
   const out = new Map<string, Alert>();
   for (const alert of alerts) {
     if (!alert.projectId) continue;
     const current = out.get(alert.projectId);
-    if (!current || (SEVERITY_RANK[alert.severity] ?? 9) < (SEVERITY_RANK[current.severity] ?? 9)) out.set(alert.projectId, alert);
+    // Most severe first; at equal severity, what stops a site (an imprévu) before paperwork.
+    const rank = (item: Alert) => (SEVERITY_RANK[item.severity] ?? 9) * 100 + (KIND_RANK.indexOf(item.kind) + 1 || 99);
+    if (!current || rank(alert) < rank(current)) out.set(alert.projectId, alert);
   }
   return out;
 }

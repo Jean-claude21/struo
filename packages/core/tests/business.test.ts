@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   actorFromApiKey, addDocument, addExpense, addMilestone, createApiKey, createInvoice, createPortalLink, createProject,
-  getProject, importProjectsCsv, listAlerts, listDocuments, listInvoices, marginBySegment, portalPostMessage,
+  getProject, importProjectsCsv, listAlerts, listDocuments, listInvoices, marginBySegment, expenseSummary, portalPostMessage,
   portalValidateMilestone, portalView, receivablesAging, recordPayment, revokeApiKey, revokePortalLink, reviewReport,
   submitReport, financeSummary, operationsSummary, recentActivity, listProjects, listMilestones, gantt, listExpenses,
   marginByProject, complianceByProject, listReports, listIncidents, listPayments, listClients, getSettings, getSubscription,
-  getConfiguration, listMembers, fieldSnapshot, listApiKeys, listPortalLinks, listMessages, reportAudioLocation, setReportTranscript, grantMcpCompany, actorFromMcpGrant, revokeMcpConnection, listMcpConnections,
+  getConfiguration, listMembers, fieldSnapshot, listApiKeys, listPortalLinks, listMessages, reportAudioLocation, setReportTranscript, markReportReading, setReportReading, reportReadingContext, grantMcpCompany, actorFromMcpGrant, revokeMcpConnection, listMcpConnections,
   startSubscriptionPayment, settleSubscriptionPayment, listSubscriptionPayments, accountingExport, companyExport, eraseCompany, toMinor, type Actor,
 } from '../src/index.ts';
 import { addMember, createTestCompany, setupDatabase, today, type TestDb } from './helpers.ts';
@@ -116,6 +116,21 @@ describe('documents, planning and expenses (specs 006–008)', () => {
     const segments = await marginBySegment(db.app, owner);
     expect(segments.length).toBeGreaterThan(0);
   });
+
+  it('sums the expenses page on the server, over every expense (spec 100)', async () => {
+    const other = await createTestCompany(db, 'Totaux SARL');
+    const { id: projectId } = await createProject(db.app, other, { name: 'Totaux', budgetMinor: 5_000_000, status: 'active' });
+    await createInvoice(db.app, other, { projectId, kind: 'final', amountMinor: 2_000_000, dueOn: today(5) });
+    await addExpense(db.app, other, { projectId, category: 'materials', label: 'Ciment', supplier: 'Dépôt A', amountMinor: 300_000 });
+    await addExpense(db.app, other, { projectId, category: 'materials', label: 'Fer', supplier: 'Dépôt A', amountMinor: 450_000 });
+    await addExpense(db.app, other, { projectId, category: 'labour', label: 'Équipe', amountMinor: 250_000 });
+    const summary = await expenseSummary(db.app, other);
+    expect(summary.spentMinor).toBe(1_000_000);
+    expect(summary.byCategory).toEqual({ materials: 750_000, labour: 250_000 });
+    expect(summary.categoryPct).toEqual({ materials: 75, labour: 25 });
+    expect(summary.bySupplier['Dépôt A']).toBe(750_000);
+    expect(Object.values(summary.bySite)).toEqual([1_000_000]);
+  });
 });
 
 describe('client portal (spec 010)', () => {
@@ -154,7 +169,7 @@ describe('CSV import (spec 003)', () => {
   it('imports a spreadsheet export, creating types and clients, and reports refused lines', async () => {
     const csv = [
       'N°;Nom;Type;Client;Statut;Budget;Début;Fin;Lieu',
-      'X001;Villa test;Résidentiel;M. Exemple;En cours;45 000 000;01/02/2026;31/10/2026;Lomé',
+      'X001;Villa test;Résidentiel;M. Exemple;En cours;45 000 000;01/02/2026;31/10/2026;Ville test',
       'X002;Entrepôt test;Commercial;Société Exemple;Achevé;12500000;2025-01-10;2025-09-30;Port',
       ';;;;;;;;',
       'X001;Doublon;;;;;;;',
@@ -203,6 +218,43 @@ describe('voice notes (spec 015)', () => {
   });
 });
 
+describe('photo reading (spec 094)', () => {
+  it('keeps what Struo read on the photos, as words that never move a figure', async () => {
+    const { id: projectId } = await createProject(db.app, owner, { name: 'Chantier lu', status: 'active' });
+    const id = randomUUID();
+    const photoId = randomUUID();
+    await submitReport(db.app, owner, {
+      id, projectId, takenAt: new Date().toISOString(), note: 'Murs de l’étage montés',
+      photos: [{ id: photoId, storageKey: `org/${owner.orgId}/photos/${photoId}`, mediaType: 'image/jpeg', sizeBytes: 1000, takenAt: new Date().toISOString() }],
+    });
+    let [report] = await listReports(db.app, owner, { projectId });
+    expect(report).toMatchObject({ aiReadingStatus: 'none', aiReading: null });
+    const job = { ...owner, door: 'job' as const };
+    await markReportReading(db.app, job, id);
+    expect(await reportReadingContext(db.app, job, id)).toMatchObject({ phase: null, to: null, note: 'Murs de l’étage montés' });
+    await setReportReading(db.app, job, id, { status: 'done', model: 'test-model', reading: { seen: 'Les murs de l’étage sont montés.', notSeen: 'La toiture n’est pas visible.', supports: 'partly' } });
+    [report] = await listReports(db.app, owner, { projectId });
+    expect(report).toMatchObject({ aiReadingStatus: 'done', aiReading: { seen: 'Les murs de l’étage sont montés.', notSeen: 'La toiture n’est pas visible.', supports: 'partly', model: 'test-model' } });
+    expect(report!.status).toBe('submitted');
+    // Another company can neither read nor write the reading.
+    const other = await createTestCompany(db, 'Lecteur étranger');
+    await setReportReading(db.app, { ...other, door: 'job' }, id, { status: 'failed' });
+    [report] = await listReports(db.app, owner, { projectId });
+    expect(report!.aiReadingStatus).toBe('done');
+    expect(await reportReadingContext(db.app, { ...other, door: 'job' }, id)).toBeNull();
+  });
+
+  it('gives the site lead the latest report of each site and what the office did with it', async () => {
+    const { id: projectId } = await createProject(db.app, owner, { name: 'Chantier du jour', status: 'active' });
+    const before = (await fieldSnapshot(db.app, owner)).projects.find((project) => project.id === projectId);
+    expect(before?.lastReport).toBeNull();
+    const id = randomUUID();
+    await submitReport(db.app, owner, { id, projectId, takenAt: new Date().toISOString(), note: 'Agglos montés' });
+    const after = (await fieldSnapshot(db.app, owner)).projects.find((project) => project.id === projectId);
+    expect(after?.lastReport).toMatchObject({ status: 'submitted', reviewNote: null });
+  });
+});
+
 describe('OAuth MCP clients (spec 016)', () => {
   it('acts in the company chosen at consent, never in another one, until revoked', async () => {
     await grantMcpCompany(db.app, owner.userId, 'client-claude', owner.orgId);
@@ -222,7 +274,7 @@ describe('subscription payments (spec 017)', () => {
     const company = await createTestCompany(db, 'Entreprise abonnée');
     const siteLead = await addMember(db, company.orgId, 'site_lead');
     await expect(startSubscriptionPayment(db.app, siteLead, { planCode: 'pro', months: 3, provider: 'simulator' })).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(startSubscriptionPayment(db.app, company, { planCode: 'trial', months: 1, provider: 'simulator' })).rejects.toMatchObject({ code: 'plan_not_payable' });
+    await expect(startSubscriptionPayment(db.app, company, { planCode: 'free', months: 1, provider: 'simulator' })).rejects.toMatchObject({ code: 'plan_not_payable' });
     const payment = await startSubscriptionPayment(db.app, company, { planCode: 'pro', months: 3, provider: 'simulator' });
     expect(payment).toMatchObject({ amountMinor: 225_000, currencyCode: 'XOF' });
     // The application role cannot mark a payment as paid by itself.

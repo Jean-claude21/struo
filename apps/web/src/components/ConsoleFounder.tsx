@@ -37,9 +37,9 @@ export function Today({ todo, onOpen }: { todo: FounderTodo[]; onOpen: (orgId: s
           <div className="row nowrap">
             <Badge tone={item.kind === 'expired' || item.kind === 'feedback' ? 'bad' : item.kind === 'lead' || item.kind === 'note' ? 'brand' : 'warn'}>{t(`founder.kinds.${item.kind}`)}</Badge>
             {item.orgId ? <button type="button" className="link-btn grow trunc" onClick={() => onOpen(item.orgId!)}><b>{item.name}</b></button> : <b className="grow trunc">{item.name}</b>}
-            <span className="small muted">{item.at ? t(`founder.when.${item.kind}`, { date: day(item.at) }) : ''}</span>
+            <span className="small muted">{item.at && item.kind !== 'free_at_limit' ? t(`founder.when.${item.kind}`, { date: day(item.at) }) : ''}</span>
           </div>
-          {item.detail && item.kind !== 'expiring' && item.kind !== 'expired' ? <p className="small" style={{ margin: 0 }}>{item.detail}</p> : null}
+          {item.detail && item.kind !== 'expiring' && item.kind !== 'expired' ? <p className="small" style={{ margin: 0 }}>{item.kind === 'free_at_limit' ? t('founder.freeUsage', { usage: item.detail }) : item.detail}</p> : null}
           <div className="row" style={{ gap: '.4rem' }}>
             {item.email ? <a className="btn ghost small" href={`mailto:${item.email}`}><Mail size={14} />{item.email}</a> : null}
             {whatsapp(item.phone) ? <a className="btn ghost small" href={whatsapp(item.phone)!} target="_blank" rel="noreferrer"><MessageCircle size={14} />WhatsApp</a> : null}
@@ -178,7 +178,7 @@ export function Plans({ plans }: { plans: EditablePlan[] }) {
         <article key={plan.code} className={`offer-card ${plan.highlight ? 'on' : ''}`}>
           <div className="row nowrap"><b className="grow">{plan.name}</b>{plan.public ? <Badge tone="ok">{t('plans.public')}</Badge> : <Badge>{t('plans.hidden')}</Badge>}</div>
           <code className="xsmall">{plan.code}</code>
-          <span className="small">{t('plans.companies', { n: plan.companies, paying: plan.paying, trials: plan.trials })}</span>
+          <span className="small">{t('plans.companies', { n: plan.companies, paying: plan.paying })}</span>
           <span className="small muted">{plan.maxUsers ?? '∞'} {t('plans.users')} · {plan.maxProjects ?? '∞'} {t('plans.sites')}</span>
           <span className="small muted">{plan.features.filter((feature) => (FEATURES as readonly string[]).includes(feature)).map((feature) => t(`plans.features.${feature as 'ai'}`)).join(' · ') || t('plans.coreOnly')}</span>
           <span className="small">{plan.prices.length ? plan.prices.map((price) => money(price.priceMinor, price.currency)).join(' · ') : t('prices.onQuote')}</span>
@@ -249,7 +249,7 @@ function PlanEditor({ initial, isNew, onClose }: { initial: Draft; isNew: boolea
             ))}
           </fieldset>
           <label className="check"><input type="checkbox" checked={draft.highlight} onChange={(event) => set({ highlight: event.target.checked })} />{t('plans.highlight')}</label>
-          <label className="check"><input type="checkbox" checked={draft.public} disabled={draft.code === 'trial'} onChange={(event) => set({ public: event.target.checked })} />{t('plans.publicLabel')}</label>
+          <label className="check"><input type="checkbox" checked={draft.public} disabled={draft.code === 'free'} onChange={(event) => set({ public: event.target.checked })} />{t('plans.publicLabel')}</label>
           <label className="field">{t('plans.note')}<input value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} placeholder={t('plans.notePlaceholder')} /></label>
 
           {impact ? <ImpactView impact={impact} /> : null}

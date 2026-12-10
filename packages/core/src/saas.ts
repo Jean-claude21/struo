@@ -69,8 +69,6 @@ export async function setPlanPrice(owner: Db, input: { planCode: string; currenc
 
 export interface Subscription {
   plan: Plan;
-  trialEndsAt: string;
-  trialExpired: boolean;
   /** End of the paid period (null: never paid). */
   paidUntil: string | null;
   /** A paying plan whose period is over: the company is asked to pay. */
@@ -83,22 +81,21 @@ export async function getSubscription(db: Db, actor: Actor): Promise<Subscriptio
   return asActor(db, actor, async (tx) => {
     const { rows } = await tx.query(
       `select p.code, p.name, coalesce(pp.price_minor, 0)::int as "priceMinor", s.currency_code as "currencyCode",
-              p.max_users as "maxUsers", p.max_projects as "maxProjects", p.features, s.trial_ends_at as "trialEndsAt",
-              s.plan_code = 'trial' and s.trial_ends_at < now() as "trialExpired",
+              p.max_users as "maxUsers", p.max_projects as "maxProjects", p.features,
               s.paid_until as "paidUntil",
-              p.price_minor > 0 and s.plan_code <> 'trial' and (s.paid_until is null or s.paid_until < now()) as "paymentDue",
+              p.price_minor > 0 and (s.paid_until is null or s.paid_until < now()) as "paymentDue",
               (select count(*)::int from member where "organizationId" = s.org_id) as users,
-              (select count(*)::int from project where org_id = s.org_id and archived_at is null) as projects
+              (select count(*)::int from project where org_id = s.org_id and archived_at is null and status <> 'done') as projects
          from org_settings s join plan p on p.code = s.plan_code
          left join plan_price pp on pp.plan_code = p.code and pp.currency_code = s.currency_code
         where s.org_id = $1`,
       [actor.orgId],
     );
     const row = rows[0] as Plan & {
-      trialEndsAt: string; trialExpired: boolean; paidUntil: string | null; paymentDue: boolean; users: number; projects: number;
+      paidUntil: string | null; paymentDue: boolean; users: number; projects: number;
     };
-    const { trialEndsAt, trialExpired, paidUntil, paymentDue, users, projects, ...plan } = row;
-    return { plan, trialEndsAt, trialExpired, paidUntil, paymentDue, users, projects };
+    const { paidUntil, paymentDue, users, projects, ...plan } = row;
+    return { plan, paidUntil, paymentDue, users, projects };
   });
 }
 
@@ -130,7 +127,6 @@ export interface CompanyOverview {
   name: string;
   createdAt: string;
   planCode: string;
-  trialEndsAt: string;
   countryCode: string;
   users: number;
   projects: number;
@@ -142,7 +138,7 @@ export interface CompanyOverview {
 export async function platformOverview(owner: Db): Promise<CompanyOverview[]> {
   const { rows } = await owner.query<CompanyOverview>(
     `select o.id as "orgId", o.name, o."createdAt" as "createdAt", s.plan_code as "planCode",
-            s.trial_ends_at as "trialEndsAt", s.country_code as "countryCode",
+            s.country_code as "countryCode",
             (select count(*)::int from member m where m."organizationId" = o.id) as users,
             (select count(*)::int from project p where p.org_id = o.id and p.archived_at is null) as projects,
             (select count(*)::int from site_report r where r.org_id = o.id
@@ -159,7 +155,7 @@ export async function platformOverview(owner: Db): Promise<CompanyOverview[]> {
 
 /**
  * The platform's own figures (spec 027, owner connection): subscription revenue by month, the
- * recurring revenue of companies paid up today, trials ending within 7 days, and companies without
+ * recurring revenue of companies paid up today, free companies at their limit, and companies without
  * any field report for 14 days (at risk of leaving). Never a company's content.
  */
 export async function platformRevenue(owner: Db) {
@@ -170,11 +166,14 @@ export async function platformRevenue(owner: Db) {
             coalesce((select count(*) from subscription_payment s where s.status = 'succeeded' and date_trunc('month', s.paid_at) = m.month), 0)::int as payments
        from m order by m.month`,
   );
-  const summary = await owner.query<{ mrr: number; paying: number; trials: number; trialsEnding: number; companies: number }>(
+  const summary = await owner.query<{ mrr: number; paying: number; free: number; freeAtLimit: number; companies: number }>(
     `select coalesce(sum(p.price_minor) filter (where s.paid_until > now()), 0)::bigint as mrr,
             count(*) filter (where s.paid_until > now())::int as paying,
-            count(*) filter (where s.plan_code = 'trial' and s.trial_ends_at > now())::int as trials,
-            count(*) filter (where s.plan_code = 'trial' and s.trial_ends_at between now() and now() + interval '7 days')::int as "trialsEnding",
+            count(*) filter (where s.plan_code = 'free')::int as free,
+            -- Spec 097: free companies that reached a limit are the ones ready to pay.
+            count(*) filter (where s.plan_code = 'free' and (
+              (select count(*) from project pr where pr.org_id = s.org_id and pr.archived_at is null and pr.status <> 'done') >= p.max_projects
+              or (select count(*) from member m where m."organizationId" = s.org_id) >= p.max_users))::int as "freeAtLimit",
             count(*)::int as companies
        from org_settings s join plan p on p.code = s.plan_code`,
   );
@@ -187,7 +186,7 @@ export async function platformRevenue(owner: Db) {
   const row = summary.rows[0]!;
   return {
     months: months.rows.map((item) => ({ ...item, amount: Number(item.amount) })),
-    mrrMinor: Number(row.mrr), paying: row.paying, trials: row.trials, trialsEnding: row.trialsEnding, companies: row.companies,
+    mrrMinor: Number(row.mrr), paying: row.paying, free: row.free, freeAtLimit: row.freeAtLimit, companies: row.companies,
     quiet: quiet.rows,
   };
 }
@@ -229,15 +228,14 @@ export async function productHealth(owner: Db) {
        from organization o join org_settings s on s.org_id = o.id
       where not s.is_demo and not s.is_internal and o."createdAt" > now() - interval '90 days'`,
   );
-  const now = await owner.query<{ leads7: number; reports7: number; activeSites: number; sitesReported: number; trialsOver: number; converted: number; companies: number }>(
+  const now = await owner.query<{ leads7: number; reports7: number; activeSites: number; sitesReported: number; paying: number; companies: number }>(
     `select (select count(distinct r.author_id) from site_report r join org_settings s on s.org_id = r.org_id where not s.is_demo and not s.is_internal and r.created_at > now() - interval '7 days')::int as leads7,
             (select count(*) from site_report r join org_settings s on s.org_id = r.org_id where not s.is_demo and not s.is_internal and r.created_at > now() - interval '7 days')::int as reports7,
             (select count(*) from project p join org_settings s on s.org_id = p.org_id where not s.is_demo and p.status = 'active' and p.archived_at is null)::int as "activeSites",
             (select count(*) from project p join org_settings s on s.org_id = p.org_id where not s.is_demo and p.status = 'active' and p.archived_at is null
                and exists (select 1 from site_report r where r.project_id = p.id and r.created_at > now() - interval '7 days'))::int as "sitesReported",
-            (select count(*) from org_settings s where not s.is_demo and s.trial_ends_at < now())::int as "trialsOver",
-            (select count(*) from org_settings s where not s.is_demo and s.trial_ends_at < now() and s.paid_until is not null)::int as converted,
-            (select count(*) from org_settings s where not s.is_demo)::int as companies`,
+            (select count(*) from org_settings s where not s.is_demo and not s.is_internal and s.paid_until > now())::int as paying,
+            (select count(*) from org_settings s where not s.is_demo and not s.is_internal)::int as companies`,
   );
   const rows = cohort.rows;
   const hours = (from: string, to: string | null) => (to ? (new Date(to).getTime() - new Date(from).getTime()) / 3_600_000 : null);
@@ -263,6 +261,27 @@ export async function productHealth(owner: Db) {
       activeSites: n.activeSites,
     },
     retention: { week4Pct: pct(old28.filter((row) => row.week4).length, old28.length), base: old28.length },
-    conversion: { trialToPaidPct: pct(n.converted, n.trialsOver), trialsOver: n.trialsOver, companies: n.companies },
+    conversion: { paidPct: pct(n.paying, n.companies), paying: n.paying, companies: n.companies },
   };
+}
+
+/**
+ * Spec 098: the first day of a company. The four steps that make the free plan worth it, read from
+ * what exists (never ticked by hand): a site, a site lead invited, a first field report, a client
+ * space link sent.
+ */
+export interface FirstSteps { site: boolean; lead: boolean; report: boolean; client: boolean }
+
+export async function firstSteps(db: Db, actor: Actor): Promise<FirstSteps> {
+  return asActor(db, actor, async (tx) => {
+    const { rows } = await tx.query<FirstSteps>(
+      `select exists (select 1 from project where org_id = $1) as site,
+              exists (select 1 from member where "organizationId" = $1 and role = 'site_lead')
+                or exists (select 1 from invitation where "organizationId" = $1 and role = 'site_lead' and status = 'pending') as lead,
+              exists (select 1 from site_report where org_id = $1) as report,
+              exists (select 1 from portal_link where org_id = $1) as client`,
+      [actor.orgId],
+    );
+    return rows[0]!;
+  });
 }

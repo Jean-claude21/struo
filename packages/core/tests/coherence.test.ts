@@ -59,6 +59,10 @@ describe('checklists (spec 048)', () => {
     const incident = (await listIncidents(db.app, owner, { projectId })).find((item) => item.description.includes('Ferraillage'))!;
     expect(incident).toMatchObject({ kind: 'defect', status: 'open' });
     expect((await listTasks(db.app, owner, { projectId })).some((item) => item.incidentId === incident.id)).toBe(true);
+    // Spec 095: the same point still not ticked the next day is the same non-conformity, not a second one.
+    const count = async () => (await listIncidents(db.app, owner, { projectId })).filter((item) => item.description === incident.description).length;
+    await submitChecklist(db.app, lead, { id: randomUUID(), projectId, templateId: id, name: 'Avant coulage', items: [{ label: 'Coffrage', done: true }, { label: 'Ferraillage', done: false }], doneAt: new Date().toISOString() });
+    expect(await count()).toBe(1);
   });
   it('keeps an incomplete daily routine on record without raising an incident', async () => {
     const { id } = await saveChecklistTemplate(db.app, engineer, null, { name: 'Fin de journée test', items: ['Portail fermé', 'Outils rangés'], mode: 'daily' });

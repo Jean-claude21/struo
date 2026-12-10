@@ -72,6 +72,13 @@ real external account · ⏳ next.
 | 088 | `088-premium-motion` | Premium landing (real screens cropped and readable, hero signals, scroll story, rolling estimate, no generated photo) and a calmer workspace (one orange per screen, Today summary, KPI tiles, real empty states, page motion) | 🟡 for review | `e2e/public.spec.ts` · `specs/088-premium-motion/spec.md` |
 | 089 | `089-*` | Struo v2 from the validated mock-ups, in 7 steps (hero that builds itself, app foundations, Today, talking tables, site sheet, approval chain and review, first start and phone) | ✅ in production | `specs/089-app-v2/spec.md` |
 | 090 | `090-finitions` | Finishing v2: site overview, client space, field app, indicators with the period before, phone cards, quieter map, one title voice | 🟡 for review | `specs/090-finitions/spec.md` |
+| 096 | `096-installer-partout` | Install Struo offered to every role (office, field app, client portal), iPhone instructions | 🟡 for review | `specs/096-installer-partout/spec.md`, installability captures |
+| 097 | `097-formule-gratuite` | The 14-day trial gives way to a free plan with no end: 2 sites in progress, 5 people, every feature | 🟡 for review | `licence.test.ts`, `security.test.ts` |
+| 098 | `098-premiers-pas` | « Pour bien démarrer » on Today: first site, site lead invited, first report, client link — read from the data | 🟡 for review | `security.test.ts`, captures |
+| 099 | `099-equipe-chantier` | Who is on which site: site team with dates, « Chantiers » on Team and Crew, site leads see their sites | 🟡 for review | `team.test.ts`, captures |
+| 100 | `100-finitions` | Totals from the server (expenses, documents, planning), long amounts on phones, checkbox mark, honest document action | 🟡 for review | `specs/100-finitions/spec.md` |
+| 101 | `101-landing-soft` | The « soft » landing: the visitor picks their role, real product in euros, pricing and call-back on /tarifs, Umami clicks | 🟡 for review | `specs/101-landing-soft/spec.md` |
+| 102 | `102-pays-langues` | Every country with its currency, the landing in English with its own captures, the demo in euros | 🟡 for review | `specs/102-pays-langues/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.

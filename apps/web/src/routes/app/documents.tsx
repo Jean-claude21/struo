@@ -41,12 +41,12 @@ function Documents() {
     catch { toast({ text: t('errors.generic'), kind: 'err' }); }
   };
 
-  const required = data.compliance.reduce((sum, row) => sum + row.required, 0);
-  const valid = data.compliance.reduce((sum, row) => sum + row.valid, 0);
+  const { required, valid, pct: compliancePct } = data.complianceTotal;
   const soon = data.documents.filter((doc) => doc.daysLeft !== null && doc.daysLeft >= 0 && doc.daysLeft <= 30);
   const expired = data.documents.filter((doc) => doc.status === 'expired');
   const toFix = data.documents.filter((doc) => doc.status === 'to_fix');
   const types = data.docTypes;
+  const docList = (docs: typeof expired) => docs.slice(0, 3).map((doc) => `${doc.projectCode} ${doc.title}`).join(', ') + (docs.length > 3 ? '…' : '');
   const sites = data.compliance;
 
   const files: FileItem[] = data.files.map((file) => ({
@@ -72,8 +72,14 @@ function Documents() {
       <PageHeader title={t('documents.title')} text={t('docs.subtitle')}>
         {canWrite && data.projects.length ? <DocumentDialog projects={data.projects} docTypes={data.docTypes} /> : null}
       </PageHeader>
+      <p className="mn-phrase">
+        {expired.length ? <><b className="is-hot">{t(expired.length === 1 ? 'docs.headExpiredOne' : 'docs.headExpired', { n: expired.length })}</b> {docList(expired)}. </> : null}
+        {toFix.length ? <><b>{t(toFix.length === 1 ? 'docs.headToFixOne' : 'docs.headToFix', { n: toFix.length })}</b> {docList(toFix)}. </> : null}
+        {soon.length ? t(soon.length === 1 ? 'docs.headSoonOne' : 'docs.headSoon', { n: soon.length, d: Math.min(...soon.map((doc) => doc.daysLeft ?? 0)) }) : null}
+        {!expired.length && !toFix.length && !soon.length ? <b>{t('docs.headAllGood')}</b> : null}
+      </p>
       <div className="grid kpis">
-        <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${required ? Math.round((valid / required) * 100) : 0} %`} sub={`${valid} / ${required}`} tone="brand" />
+        <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${compliancePct} %`} sub={`${valid} / ${required}`} tone="brand" />
         <KpiTile icon={CalendarClock} label={t('docs.expiringSoon')} value={soon.length} subTone={soon.length ? 'warn' : undefined} sub={t('docs.reminders')} />
         <KpiTile icon={TriangleAlert} label={t('docs.expired')} value={expired.length} tone={expired.length ? 'bad' : undefined} />
         <KpiTile icon={FolderOpen} label={t('docs.libraryTab')} value={data.files.length} sub={t('views.count', { n: data.files.length })} />

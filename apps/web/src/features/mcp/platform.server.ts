@@ -37,16 +37,16 @@ const planShape = {
 const TOOLS: Tool[] = [
   // ---------------------------------------------------------------- briefs and figures
   tool({ name: 'platform_brief', level: 'read', input: {},
-    description: 'The whole point in one call — for a weekly routine: monthly revenue per currency and by month (subscriptions and licences, demo excluded), paying companies and trials, the to-do list, product health (north star: validated field reports per week, activation, retention, trial-to-paid), the platform (jobs, failed sends, AI cost, demo funnel) and what changed over the last 7 days.',
+    description: 'The whole point in one call — for a weekly routine: monthly revenue per currency and by month (subscriptions and licences, demo excluded), paying companies and companies on the free plan, the to-do list, product health (north star: validated field reports per week, activation, retention, share of paying companies), the platform (jobs, failed sends, AI cost, demo funnel) and what changed over the last 7 days.',
     run: ({ rt }) => core.platformBrief(rt.owner) }),
   tool({ name: 'revenue', level: 'read', input: {},
     description: 'Monthly recurring revenue per currency (never added across currencies) and revenue per month and currency over 6 months, subscription payments and licences sold. Demo companies never count.',
     run: ({ rt }) => core.founderMoney(rt.owner) }),
   tool({ name: 'todo_today', level: 'read', input: {},
-    description: 'What to handle today: follow-up reminders due, problems reported by users, subscriptions expired (30 days) or expiring (14 days), idle trials ending in 7 days, paying companies without a field report for 14 days, unhandled contact requests — with e-mail and phone to reach them.',
+    description: 'What to handle today: follow-up reminders due, problems reported by users, subscriptions expired (30 days) or expiring (14 days), free companies at their limit (2 sites or 5 people: ready to pay), paying companies without a field report for 14 days, unhandled contact requests — with e-mail and phone to reach them.',
     run: ({ rt }) => core.founderTodo(rt.owner) }),
   tool({ name: 'product_health', level: 'read', input: {},
-    description: 'Is Struo used? Validated field reports per week (12 weeks), activation (first report within 48 h, team invited, first invoice, client invited), usage per site lead, 4-week retention, trial-to-paid. Real companies only.',
+    description: 'Is Struo used? Validated field reports per week (12 weeks), activation (first report within 48 h, team invited, first invoice, client invited), usage per site lead, 4-week retention, share of paying companies. Real companies only.',
     run: ({ rt }) => core.productHealth(rt.owner) }),
   tool({ name: 'platform_runs', level: 'read', input: {},
     description: 'Does the platform run? Each automatic job’s last run and failures, e-mails and phone notifications that failed (7 days), AI cost this month, demos opened by role, « create my space » clicks and sign-ups (30 days).',
@@ -58,7 +58,7 @@ const TOOLS: Tool[] = [
   // ---------------------------------------------------------------- companies
   tool({ name: 'list_companies', level: 'read',
     input: {
-      status: z.enum(['paying', 'trial', 'expired', 'suspended']).optional(), plan: z.string().optional(), expiresBefore: date.optional(),
+      status: z.enum(['paying', 'free', 'expired', 'suspended']).optional(), plan: z.string().optional(), expiresBefore: date.optional(),
       idleDays: z.number().int().min(1).max(365).optional().describe('no field report for at least this many days'), country: z.string().length(2).optional(),
       q: z.string().optional().describe('part of the name'), includeDemo: z.boolean().optional(), limit: z.number().int().min(1).max(500).optional(),
     },
@@ -85,9 +85,6 @@ const TOOLS: Tool[] = [
     run: async ({ rt, adminId }, input) => { await core.handleFeedback(rt.owner, adminId, input.id); return { ok: true }; } }),
 
   // ---------------------------------------------------------------- gestures on a company (confirmed)
-  tool({ name: 'extend_trial', level: 'commit', input: { orgId, days: z.number().int().min(1).max(180) }, description: 'Extends a company’s trial by some days.',
-    preview: async ({ rt }, input) => ({ company: (await core.platformCompany(rt.owner, input.orgId)).name, extendTrialByDays: input.days }),
-    run: async ({ rt, adminId }, input) => { await core.extendTrial(rt.owner, adminId, input.orgId, input.days); return { ok: true }; } }),
   tool({ name: 'add_paid_months', level: 'commit', input: { orgId, months: z.number().int().min(1).max(60) }, description: 'Adds paid months to a company’s subscription (e.g. a payment received outside Chariow).',
     preview: async ({ rt }, input) => { const company = await core.platformCompany(rt.owner, input.orgId); return { company: company.name, plan: company.planCode, paidUntil: company.paidUntil, addMonths: input.months }; },
     run: async ({ rt, adminId }, input) => { await core.extendPaidPeriod(rt.owner, adminId, input.orgId, input.months); return { ok: true }; } }),
@@ -119,15 +116,7 @@ const TOOLS: Tool[] = [
   tool({ name: 'reset_demo_limits', level: 'commit', input: {}, description: 'Lifts today\'s demo counts for every address (open copies stay open).',
     preview: async () => ({ reset: 'today\'s demo counts for every address' }),
     run: async ({ rt, adminId }) => ({ addresses: await core.resetDemoLimits(rt.owner, adminId) }) }),
-  tool({ name: 'set_trial', level: 'commit', input: { days: z.number().int().min(1).max(90), public: z.boolean() },
-    description: 'Sets the free trial of new companies (days) and whether the public site offers it.',
-    preview: async ({ rt }, input) => ({ before: await core.trialSettings(rt.owner), after: input }),
-    run: async ({ rt, adminId }, input) => core.setTrialSettings(rt.owner, adminId, input) }),
-  tool({ name: 'set_public_prices', level: 'commit', input: { on: z.boolean() },
-    description: 'Shows the prices on the public site (on) or « on quote » for every plan (off).',
-    preview: async ({ rt }, input) => ({ before: await core.publicPrices(rt.owner), after: input.on }),
-    run: async ({ rt, adminId }, input) => ({ on: await core.setPublicPrices(rt.owner, adminId, input.on) }) }),
-  tool({ name: 'licence_settings', level: 'read', input: {}, description: 'How many days before the end of a trial or licence companies are warned, and how long the grace period lasts before read-only.',
+  tool({ name: 'licence_settings', level: 'read', input: {}, description: 'How many days before the end of a licence companies are warned, and how long the grace period lasts before read-only.',
     run: ({ rt }) => core.licenceSettings(rt.owner) }),
   tool({ name: 'set_licence_settings', level: 'commit', input: { warnDays: z.number().int().min(0).max(60), graceDays: z.number().int().min(0).max(90) },
     description: 'Changes the warning window and the grace period (applies to every company at once).',
@@ -136,7 +125,7 @@ const TOOLS: Tool[] = [
 
   // ---------------------------------------------------------------- the offer
   tool({ name: 'list_plans', level: 'read', input: {},
-    description: 'Every plan (hidden ones too): words FR/EN, limits, features, highlight, visibility, order, prices per currency, and how many companies are on it (paying, trial).',
+    description: 'Every plan (hidden ones too): words FR/EN, limits, features, highlight, visibility, order, prices per currency, and how many companies are on it (paying).',
     run: ({ rt }) => core.listEditablePlans(rt.owner) }),
   tool({ name: 'plan_history', level: 'read', input: { code: z.string() }, description: 'The previous versions of a plan (who, when, note), restorable with restore_plan_version.',
     run: async ({ rt }, input) => (await core.planRevisions(rt.owner, input.code)).map(({ snapshot, ...rest }) => ({ ...rest, snapshot })) }),

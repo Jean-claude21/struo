@@ -141,7 +141,7 @@ export const legalFr: LegalPages = {
   "terms": {
     "slug": "conditions",
     "title": "Conditions générales d’utilisation et de vente",
-    "lead": "Les règles entre Kete, qui édite Struo, et les entreprises qui l’utilisent. Elles s’appliquent dès la création d’un espace, y compris pendant l’essai.",
+    "lead": "Les règles entre Kete, qui édite Struo, et les entreprises qui l’utilisent. Elles s’appliquent dès la création d’un espace, y compris en formule gratuite.",
     "summary": [],
     "sections": [
       {
@@ -152,12 +152,12 @@ export const legalFr: LegalPages = {
       {
         "id": "acces",
         "title": "Accès au service",
-        "html": "<p>Struo est réservé aux professionnels. La personne qui crée l’espace déclare avoir le pouvoir d’engager l’entreprise.</p>\n<p><strong>Essai :</strong> gratuit, avec toutes les fonctions, sans carte bancaire, pendant la durée indiquée au moment de l’inscription. Les règles de fin sont les mêmes que pour une licence (voir plus bas).</p>\n<p><strong>Démonstration :</strong> la démo sans compte ouvre une entreprise fictive pendant 24 heures, puis elle est effacée. N’y saisissez pas de données réelles.</p>"
+        "html": "<p>Struo est réservé aux professionnels. La personne qui crée l’espace déclare avoir le pouvoir d’engager l’entreprise.</p>\n<p><strong>Formule gratuite :</strong> sans limite de durée, avec toutes les fonctions et sans carte bancaire, pour 2 chantiers en cours et 5 personnes au plus. Pour aller au-delà, l’entreprise choisit une formule payante ; rien de ce qui existe n’est supprimé ni bloqué.</p>\n<p><strong>Démonstration :</strong> la démo sans compte ouvre une entreprise fictive pendant 24 heures, puis elle est effacée. N’y saisissez pas de données réelles.</p>"
       },
       {
         "id": "formules",
         "title": "Formules et prix",
-        "html": "<p>Les formules (Starter, Pro, Entreprise) et leurs limites sont décrites sur la page des prix. Les prix sont affichés dans la devise du pays choisi, hors taxes, et ne sont jamais convertis. La formule Entreprise et les pays sans prix publié font l’objet d’un devis.</p>\n<p>La licence se paie d’avance, pour le nombre de mois choisi, sur la boutique de notre prestataire de paiement. Elle prolonge l’accès de cette durée. <strong>Il n’y a pas de reconduction automatique :</strong> pour continuer, le Client achète une nouvelle licence.</p>\n<p><strong>Avant et après la fin :</strong> les gérants et administrateurs sont prévenus par e-mail et par un bandeau dans Struo avant la fin de l’essai ou de la licence. Après la fin, tout reste ouvert pendant une période de grâce, dont la durée est indiquée dans ces messages. Ensuite, l’espace passe en lecture seule : les données restent consultables et exportables, mais plus rien ne peut être enregistré tant qu’une licence n’est pas saisie.</p>\n<p>Nous pouvons changer nos prix. Un changement ne s’applique jamais à une période déjà payée, et nous l’annonçons au moins 30 jours avant.</p>"
+        "html": "<p>Les formules (Gratuite, Starter, Pro, Entreprise) et leurs limites sont décrites sur la page des prix. Les prix sont affichés dans la devise du pays choisi, hors taxes, et ne sont jamais convertis. La formule Entreprise et les pays sans prix publié font l’objet d’un devis.</p>\n<p>La licence se paie d’avance, pour le nombre de mois choisi, sur la boutique de notre prestataire de paiement. Elle prolonge l’accès de cette durée. <strong>Il n’y a pas de reconduction automatique :</strong> pour continuer, le Client achète une nouvelle licence.</p>\n<p><strong>Avant et après la fin :</strong> les gérants et administrateurs sont prévenus par e-mail et par un bandeau dans Struo avant la fin de la licence. Après la fin, tout reste ouvert pendant une période de grâce, dont la durée est indiquée dans ces messages. Ensuite, l’espace passe en lecture seule : les données restent consultables et exportables, mais plus rien ne peut être enregistré tant qu’une licence n’est pas saisie.</p>\n<p>Nous pouvons changer nos prix. Un changement ne s’applique jamais à une période déjà payée, et nous l’annonçons au moins 30 jours avant.</p>"
       },
       {
         "id": "mise-en-ordre",

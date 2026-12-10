@@ -344,7 +344,12 @@ export async function financeSummary(db: Db, actor: Actor) {
                    else null end as "projectedMarginPct",
               (select coalesce(sum(b.balance_minor), 0) from invoice_balance b join invoice i on i.id = b.invoice_id
                 where b.org_id = $1 and i.status = 'issued' and b.balance_minor > 0 and b.due_on between current_date and current_date + 30)::bigint
-                as "dueSoonMinor"
+                as "dueSoonMinor",
+              -- spec 094: the week's receipts and how many invoices are past due, for the morning sentence
+              (select coalesce(sum(pa.amount_minor), 0) from payment pa
+                where pa.org_id = $1 and pa.received_on > current_date - 7)::bigint as "collectedWeekMinor",
+              (select count(*) from invoice_balance b join invoice i on i.id = b.invoice_id
+                where b.org_id = $1 and i.status = 'issued' and b.balance_minor > 0 and b.due_on < current_date)::int as "overdueCount"
          from project_finance f join project p on p.id = f.project_id
         where f.org_id = $1 and p.archived_at is null`,
       [actor.orgId],
@@ -355,10 +360,11 @@ export async function financeSummary(db: Db, actor: Actor) {
       budgetMinor: Number(row.budgetMinor), invoicedMinor: Number(row.invoicedMinor), collectedMinor: Number(row.collectedMinor),
       receivableMinor: Number(row.receivableMinor), retentionMinor: Number(row.retentionMinor), spentMinor: Number(row.spentMinor),
       overdueMinor: Number(row.overdueMinor), cashMinor: Number(row.cashMinor), dueSoonMinor: Number(row.dueSoonMinor),
+      collectedWeekMinor: Number(row.collectedWeekMinor), overdueCount: Number(row.overdueCount),
     } as {
       budgetMinor: number; invoicedMinor: number; collectedMinor: number; receivableMinor: number; retentionMinor: number;
       spentMinor: number; overdueMinor: number; cashMinor: number; collectedPct: number; marginPct: number | null;
-      projectedMarginPct: number | null; dueSoonMinor: number;
+      projectedMarginPct: number | null; dueSoonMinor: number; collectedWeekMinor: number; overdueCount: number;
     };
   });
 }

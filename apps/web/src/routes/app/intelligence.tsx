@@ -94,6 +94,8 @@ function Connection({ data }: { data: Data }) {
           ) : <p className="small muted">{t('errors.ai_personal_off')}</p>}
           {error ? <p className="error small">{error}</p> : null}
         </Panel>
+        {/* Shown only when signing in with ChatGPT works (or someone is already connected): no promise of a feature that is not there. */}
+        {data.mine?.kind === 'plan' || data.planAvailable ? (
         <Panel title={<span className="row tight"><MessageSquare size={17} />{t('ai.page.chatgpt')}</span>} actions={using === 'plan' ? <span className="badge ok">{t('ai.page.inUse')}</span> : null}>
           <p className="small muted" style={{ marginTop: 0 }}>{t('ai.page.chatgptText')}</p>
           {data.mine?.kind === 'plan' ? (
@@ -101,11 +103,9 @@ function Connection({ data }: { data: Data }) {
               <button type="button" className="btn ghost small" onClick={() => void disconnect()}><LogOut size={14} />{t('ai.page.disconnect')}</button></div>
           ) : data.planAvailable && personalAllowed ? (
             <a className="btn small" href="/api/ai/chatgpt/start"><MessageSquare size={14} />{t('ai.page.chatgptButton')}</a>
-          ) : <p className="small notice info" style={{ margin: 0 }}>{t('ai.page.chatgptWaiting')}</p>}
+          ) : <p className="small muted" style={{ margin: 0 }}>{t('errors.ai_personal_off')}</p>}
         </Panel>
-        <Panel title={<span className="row tight"><Sparkles size={17} />{t('ai.page.claude')}</span>} actions={<span className="badge">{t('ai.page.soon')}</span>}>
-          <p className="small muted" style={{ margin: 0 }}>{t('ai.page.claudeText')}</p>
-        </Panel>
+        ) : null}
       </div>
       {can(data.role, 'org.manage') ? (
         <Panel title={t('ai.page.policy')} sub={t('ai.page.policyHelp')}>

@@ -48,13 +48,15 @@ export const Route = createFileRoute('/api/field/snapshot')({
               rainLimit: RAIN_LIMIT,
               scanAvailable: reader.configured,
               // What to redo: this person's reports rejected in the last 14 days, the 3 latest.
-              toFix: reports.filter((report) => report.authorId === actor.userId && Date.now() - new Date(report.takenAt).getTime() < 14 * 86_400_000)
+              toFix: reports.filter((report) => report.authorId === actor.userId && Date.now() - new Date(report.takenAt).getTime() < 14 * 86_400_000
+                // Spec 094: once a newer report is sent on the site, the one sent back is done with.
+                && snapshot.projects.some((project) => project.lastReport?.id === report.id))
                 .slice(0, 3).map((report) => ({
                 id: report.id, projectCode: report.projectCode, note: report.note, reviewNote: report.reviewNote, takenAt: report.takenAt,
               })),
               user: { id: actor.userId, name: user.rows[0]?.name ?? '', role: actor.role, canReport: can(actor.role, 'field.report') },
               company: { name: settings.name },
-              // Spec 060: the end of the trial or licence, shown on the phone too.
+              // Spec 060: the end of the licence, shown on the phone too (spec 097: the free plan has none).
               access: await companyAccess(runtime().owner, actor.orgId),
             },
             { headers: { 'cache-control': 'no-store' } },

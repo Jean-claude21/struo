@@ -265,7 +265,7 @@ export function Gauge({ value, label, size = 170 }: { value: number; label: stri
       <path d={`M12 ${size / 2} A${radius} ${radius} 0 0 1 ${size - 12} ${size / 2}`} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round"
         strokeDasharray={`${(clamped / 100) * circumference} ${circumference}`} />
       <text x={size / 2} y={size / 2 - 4} textAnchor="middle" style={{ fontSize: 30, fontWeight: 700, fill: 'var(--ink)' }}>{Math.round(clamped)}</text>
-      <text x={size / 2} y={size / 2 + 10} textAnchor="middle" style={{ fontSize: 11, fill: 'var(--ink-faint)' }}>/ 100</text>
+      <text x={size / 2} y={size / 2 + 10} textAnchor="middle" style={{ fontSize: 12, fill: 'var(--ink-faint)' }}>/ 100</text>
     </svg>
   );
 }

@@ -1,9 +1,10 @@
 import { can } from '@struo/core/permissions';
 import { PaymentClaims } from '@/components/PaymentClaims.tsx';
 import { CashForecast } from '@/components/CashForecast.tsx';
+import { CashCurve, FinanceSentence, OverdueInvoices } from '@/components/FinanceMorning.tsx';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { BellRing, Ban, Copy, Download, Eye, FileText, Kanban, Plus, Receipt, Table2, TriangleAlert, Wallet } from 'lucide-react';
+import { BellRing, Ban, Copy, Download, Eye, FileText, Kanban, Plus, Receipt, Table2, Wallet } from 'lucide-react';
 import { InvoiceDialog, PaymentDialog, ReminderDialog } from '@/components/forms.tsx';
 import { StatementDialog } from '@/components/StatementDialog.tsx';
 import { ClientCell, DueCell, MoneyCell, PaidCell } from '@/components/cells.tsx';
@@ -92,23 +93,18 @@ function Finance() {
         <span className="cell-thumb">{row.coverId ? <img src={`/api/files/photo/${row.coverId}`} alt="" loading="lazy" /> : <FileText size={15} />}</span>
         <span className="cell-two"><span className="cell-main num">{row.number}</span><span className="cell-sub trunc">{row.projectCode} · {row.projectName}</span></span>
       </span>) },
-    { key: 'client', label: t('fin.client'), width: 230, cell: (row) => <ClientCell name={row.clientName} kind={row.clientKind} country={row.clientCountry} home={data.settings.countryCode} /> },
+    { key: 'client', label: t('fin.client'), width: 190, cell: (row) => <ClientCell name={row.clientName} kind={row.clientKind} country={row.clientCountry} home={data.settings.countryCode} /> },
     { key: 'net', label: t('fin.net'), width: 170, align: 'right', cell: (row) => <MoneyCell minor={row.netMinor} currency={row.currencyCode} strong /> },
     { key: 'balance', label: t('fin.paidCol'), width: 200, cell: (row) => (row.status === 'issued' || row.status === 'paid' ? <PaidCell net={row.netMinor} balance={row.balanceMinor} currency={row.currencyCode} /> : <span className="faint">—</span>) },
     { key: 'due', label: t('fin.due'), width: 180, cell: (row) => (row.status === 'draft' ? <span className="faint">—</span> : <DueCell due={row.dueOn} overdueDays={stageOf(row) === 'overdue' ? row.overdueDays : 0} settled={row.balanceMinor === 0} />) },
-    { key: 'stage', label: t('fin.stage'), width: 130, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
+    { key: 'stage', label: t('fin.stage'), width: 150, cell: (row) => <StatusChip shape={STAGE_SHAPE[stageOf(row)]} label={stageLabel(stageOf(row))} /> },
     { key: 'reminders', label: t('fin.reminders'), width: 140, cell: (row) => (row.lastReminderAt ? `${row.reminders} · ${ago(row.lastReminderAt)}` : '—') },
     { key: 'issued', label: t('fin.issued'), width: 120, cell: (row) => <DateText value={row.issuedOn} /> },
   ];
 
   const issued = data.invoices.filter((invoice) => invoice.status === 'issued');
-  const netTotal = issued.reduce((sum, invoice) => sum + invoice.netMinor, 0);
-  const paidTotal = issued.reduce((sum, invoice) => sum + invoice.paidMinor, 0);
   const overdue = issued.filter((invoice) => stageOf(invoice) === 'overdue');
-  const overdueMinor = overdue.reduce((sum, invoice) => sum + invoice.balanceMinor, 0);
-  const aging = (['notDue', 'd30', 'd60', 'd90', 'd90plus'] as const).map((bucket) => ({ ...data.aging[bucket], bucket }));
-  const agingTotal = aging.reduce((sum, item) => sum + item.amount, 0);
-  const agingColors = ['var(--age-0)', 'var(--age-1)', 'var(--age-2)', 'var(--age-3)', 'var(--age-4)'];
+  const dueSoon = issued.filter((invoice) => stageOf(invoice) !== 'overdue' && invoice.balanceMinor > 0).sort((a, b) => String(a.dueOn).localeCompare(String(b.dueOn))).slice(0, 5);
   const current = data.invoices.find((invoice) => invoice.id === openId) ?? null;
 
   const exportCsv = (ids: string[]) => {
@@ -122,7 +118,7 @@ function Finance() {
 
   return (
     <div className="stack loose">
-      <PageHeader title={t('finance.title')} text={t('fin.subtitle')}>
+      <PageHeader title={t('finance.title')} text={<FinanceSentence overdueMinor={data.summary.overdueMinor} overdueCount={data.summary.overdueCount} cash={data.cash} currency={currency} />}>
         {canWrite && data.projects.length ? (
           <>
             <StatementDialog projects={data.projects} currency={currency} />
@@ -131,22 +127,40 @@ function Finance() {
           </>
         ) : null}
       </PageHeader>
-      <div className="grid kpis">
-        <KpiTile icon={Wallet} label={t('dashboard.receivable')} value={money(data.summary.receivableMinor)} tone="brand" sub={t('fin.overdueCount', { n: overdue.length })} subTone={overdue.length ? 'bad' : undefined} />
-        <KpiTile label={t('fin.collectionRate')} value={`${netTotal ? Math.round((paidTotal / netTotal) * 100) : 0} %`} sub={`${money(paidTotal)} / ${money(netTotal)}`} />
-        <KpiTile icon={TriangleAlert} label={t('fin.overdueAmount')} value={money(overdueMinor)} tone={overdueMinor ? 'bad' : undefined} />
-        <KpiTile label={t('dashboard.retention')} value={money(data.summary.retentionMinor)} />
+      {data.cash ? (
+        <section className="mn-section" aria-labelledby="fx-cash">
+          <div className="mn-head"><h2 id="fx-cash">{t('finx.cashTitle')}</h2><span className="mn-note">{t('finx.cashNote')}</span></div>
+          <CashCurve cash={data.cash} />
+        </section>
+      ) : null}
+      <section className="mn-section" aria-labelledby="fx-overdue">
+        <div className="mn-head"><h2 id="fx-overdue">{t('finx.overdueTitle')} <span className="mn-count num">{overdue.length}</span></h2>
+          {canWrite ? <span className="mn-note">{t('finx.overdueNote')}</span> : null}</div>
+        <OverdueInvoices invoices={overdue} currency={currency} canWrite={canWrite} channels={data.channels} onOpen={setOpenId} />
+      </section>
+      <div className="fx-pair">
+        <section className="mn-section" aria-labelledby="fx-due">
+          <div className="mn-head"><h2 id="fx-due">{t('finx.dueTitle')}</h2></div>
+          {dueSoon.length ? (
+            <ul className="fx-rows">{dueSoon.map((invoice) => (
+              <li key={invoice.id}><button type="button" onClick={() => setOpenId(invoice.id)}>
+                <span className="fx-who">{invoice.clientName ?? invoice.projectName}<small>{invoice.number} · <DateText value={invoice.dueOn} /></small></span>
+                <b className="num">{money(invoice.balanceMinor)}</b></button></li>
+            ))}</ul>
+          ) : <p className="mn-empty">{t('finx.noneDue')}</p>}
+        </section>
+        <section className="mn-section" aria-labelledby="fx-paid">
+          <div className="mn-head"><h2 id="fx-paid">{t('finx.paidTitle')}</h2></div>
+          {data.payments.length ? (
+            <ul className="fx-rows">{data.payments.slice(0, 5).map((payment) => (
+              <li key={payment.id}><span className="fx-row">
+                <span className="fx-who">{payment.projectName}<small>{payment.invoiceNumber ?? '—'} · <DateText value={payment.receivedOn} /></small></span>
+                <b className="num fx-in">+ <Money minor={payment.amountMinor} currency={payment.currencyCode} /></b></span></li>
+            ))}</ul>
+          ) : <p className="mn-empty">{t('finx.nonePaid')}</p>}
+        </section>
       </div>
-      <Panel title={t('fin.agingTitle')} sub={money(agingTotal)}>
-        <div className="stackbar" style={{ height: 14 }} role="img" aria-label={t('fin.agingTitle')}>
-          {aging.map((item, index) => <i key={item.bucket} style={{ width: `${agingTotal ? (item.amount / agingTotal) * 100 : 0}%`, background: agingColors[index] }} title={`${t(`finance.aging.${item.bucket}`)} : ${money(item.amount)}`} />)}
-        </div>
-        <div className="legend" style={{ marginTop: '.6rem' }}>
-          {aging.map((item, index) => (
-            <span key={item.bucket}><i style={{ ['--c' as string]: agingColors[index] }} />{t(`finance.aging.${item.bucket}`)} · <b className="num">{money(item.amount)}</b> <span className="faint">({item.count})</span></span>
-          ))}
-        </div>
-      </Panel>
+      <h2 className="fx-all">{t('finx.allTitle')}</h2>
       <Tabs value={tab} onChange={setTab} items={[{ value: 'invoices', label: `${t('fin.invoicesTab')} · ${data.invoices.length}` }, { value: 'payments', label: `${t('fin.paymentsTab')} · ${data.payments.length}` }, { value: 'claims', label: `${t('claims.tab')} · ${data.claims.filter((claim) => claim.status === 'pending').length}` }, { value: 'cash', label: t('cash.tab') }]} />
       {tab === 'cash' ? <CashForecast canWrite={canWrite} /> : null}
       {tab === 'claims' ? <PaymentClaims claims={data.claims} canWrite={canWrite} onDone={() => router.invalidate()} /> : null}

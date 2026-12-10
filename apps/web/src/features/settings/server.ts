@@ -118,14 +118,15 @@ export const inviteMember = createServerFn({ method: 'POST' })
 export const getTeamPage = createServerFn({ method: 'GET' }).handler(() =>
   act(async (actor) => {
     const { db, env } = runtime();
-    const [members, invitations, settings, last] = await Promise.all([
+    const [members, invitations, settings, last, sites] = await Promise.all([
       core.listMembers(db, actor),
       core.can(actor.role, 'members.manage') ? core.listInvitations(db, actor) : Promise.resolve([]),
       core.getSettings(db, actor),
       core.memberActivity(db, actor),
+      core.sitesByPerson(db, actor),
     ]);
     return {
-      role: actor.role, userId: actor.userId, companyName: settings.name, baseUrl: env.APP_BASE_URL, invitations,
+      role: actor.role, userId: actor.userId, companyName: settings.name, baseUrl: env.APP_BASE_URL, invitations, sites: sites.members,
       members: members.map((member) => ({ ...member, lastActivity: last.get(member.userId) ?? null })),
     };
   }),
@@ -160,8 +161,8 @@ export const getPlans = createServerFn({ method: 'GET' }).handler(() =>
     const currency = COUNTRIES[country]!.currency;
     // Spec 062: until the founder turns public prices on, every plan is « on quote ».
     const { db } = runtime();
-    const [plans, pricesOn, trial] = await Promise.all([core.listPlansIn(db, currency), core.publicPrices(db), core.trialSettings(db)]);
-    return { plans: pricesOn ? plans : plans.map((plan) => ({ ...plan, priceMinor: 0 })), pricesOn, trial, country, currency, detected, locale: requestLocale() };
+    const [plans, pricesOn] = await Promise.all([core.listPlansIn(db, currency), core.publicPrices(db)]);
+    return { plans: pricesOn ? plans : plans.map((plan) => ({ ...plan, priceMinor: 0 })), pricesOn, country, currency, detected, locale: requestLocale() };
   }),
 );
 
@@ -180,8 +181,8 @@ export const getConsole = createServerFn({ method: 'GET' }).handler(() =>
       core.founderMoney(owner), core.founderTodo(owner), core.onboardingSteps(owner), core.platformRuns(owner),
       core.listEditablePlans(owner), core.listAnnouncements(owner), core.listFeedback(owner)]);
     const [platformKeys, grants, oauthConnections, licenceSettings, publicPrices, pulses] = await Promise.all([core.listPlatformKeys(owner), core.featureGrants(owner), core.listPlatformMcpGrants(owner), core.licenceSettings(owner), core.publicPrices(owner), core.listStorePulses(owner)]);
-    const [trial, demoLimit] = await Promise.all([core.trialSettings(owner), core.demoPerDay(owner)]);
-    return { companies, plans, prices, leads, revenue, products, redemptions, journal, health, money, todo, onboarding, runs, editablePlans, announcements, feedback, platformKeys, grants, oauthConnections, licenceSettings, publicPrices, trial, demoLimit, pulses, pulseUrl: `${env.APP_BASE_URL}/api/payments/chariow`, pulseConfigured: Boolean(env.CHARIOW_PULSE_SECRET), mcpUrl: `${env.APP_BASE_URL}/mcp/platform`, sentryOn: Boolean(env.SENTRY_DSN), chariowConfigured: Boolean(env.CHARIOW_API_KEY), monitoring: { errors: Boolean(env.SENTRY_DSN), audience: Boolean(env.UMAMI_WEBSITE_ID) } };
+    const demoLimit = await core.demoPerDay(owner);
+    return { companies, plans, prices, leads, revenue, products, redemptions, journal, health, money, todo, onboarding, runs, editablePlans, announcements, feedback, platformKeys, grants, oauthConnections, licenceSettings, publicPrices, demoLimit, pulses, pulseUrl: `${env.APP_BASE_URL}/api/payments/chariow`, pulseConfigured: Boolean(env.CHARIOW_PULSE_SECRET), mcpUrl: `${env.APP_BASE_URL}/mcp/platform`, sentryOn: Boolean(env.SENTRY_DSN), chariowConfigured: Boolean(env.CHARIOW_API_KEY), monitoring: { errors: Boolean(env.SENTRY_DSN), audience: Boolean(env.UMAMI_WEBSITE_ID) } };
   }),
 );
 
@@ -197,14 +198,6 @@ export const resetDemoLimits = createServerFn({ method: 'POST' }).handler(() => 
   const viewer = await requirePlatformAdmin();
   return core.resetDemoLimits(runtime().owner, viewer.userId);
 }));
-
-/** Spec 072: the free trial's length and whether the public site offers it. */
-export const saveTrialSettings = createServerFn({ method: 'POST' })
-  .validator((input: { days: number; public: boolean }) => ({ days: Number(input.days), public: Boolean(input.public) }))
-  .handler(({ data }) => guarded(async () => {
-    const viewer = await requirePlatformAdmin();
-    return core.setTrialSettings(runtime().owner, viewer.userId, data);
-  }));
 
 /** Spec 062: show the prices on the public site, or « on quote » for every plan. */
 export const savePublicPrices = createServerFn({ method: 'POST' })
@@ -373,13 +366,12 @@ export const sendFeedback = createServerFn({ method: 'POST' })
   .handler(({ data }) => guarded(async () => { await core.submitFeedback(runtime().db, await requireActor(), data); return { ok: true }; }));
 
 export const consoleCompanyAction = createServerFn({ method: 'POST' })
-  .validator((input: { orgId: string; action: 'suspend' | 'reactivate' | 'trial' | 'paid' | 'internal' | 'external'; reason?: string; days?: number; months?: number }) => input)
+  .validator((input: { orgId: string; action: 'suspend' | 'reactivate' | 'paid' | 'internal' | 'external'; reason?: string; months?: number }) => input)
   .handler(({ data }) =>
     guarded(async () => {
       const viewer = await requirePlatformAdmin();
       const { owner } = runtime();
       if (data.action === 'suspend' || data.action === 'reactivate') await core.setCompanySuspended(owner, viewer.userId, data.orgId, data.action === 'suspend', data.reason ?? null);
-      if (data.action === 'trial') await core.extendTrial(owner, viewer.userId, data.orgId, data.days ?? 14);
       if (data.action === 'paid') await core.extendPaidPeriod(owner, viewer.userId, data.orgId, data.months ?? 1);
       if (data.action === 'internal' || data.action === 'external') await core.setCompanyInternal(owner, viewer.userId, data.orgId, data.action === 'internal');
       return { ok: true };

@@ -15,7 +15,6 @@ export interface OrgSettings {
   locale: 'fr' | 'en';
   timeZone: string;
   planCode: string;
-  trialEndsAt: string;
   alertDocDays: number[];
   alertLateDays: number;
   alertGapPoints: number;
@@ -53,8 +52,9 @@ export async function createCompany(db: Db, userId: string, input: unknown): Pro
       randomUUID(), orgId, userId, 'owner',
     ]);
     await tx.query(
-      `insert into org_settings (org_id, country_code, currency_code, vat_bps, retention_bps, locale, trial_ends_at)
-       values ($1, $2, $3, $4, $5, $6, now() + make_interval(days => coalesce((select trial_days from platform_settings), 14)))`,
+      // Spec 097: a new company starts on the free plan (the column's default), with no end.
+      `insert into org_settings (org_id, country_code, currency_code, vat_bps, retention_bps, locale)
+       values ($1, $2, $3, $4, $5, $6)`,
       [orgId, data.countryCode, data.currencyCode, data.vatBps, data.retentionBps, data.locale],
     );
     await tx.query('select struo_seed_org_defaults($1, $2)', [orgId, data.locale]);
@@ -81,7 +81,7 @@ export async function getSettings(db: Db, actor: Actor): Promise<OrgSettings> {
     const { rows } = await tx.query<OrgSettings>(
       `select s.org_id as "orgId", o.name, s.country_code as "countryCode", s.currency_code as "currencyCode",
               s.vat_bps as "vatBps", s.retention_bps as "retentionBps", s.locale, s.time_zone as "timeZone",
-              s.plan_code as "planCode", s.trial_ends_at as "trialEndsAt", s.alert_doc_days as "alertDocDays",
+              s.plan_code as "planCode", s.alert_doc_days as "alertDocDays",
               s.alert_late_days as "alertLateDays", s.alert_gap_points as "alertGapPoints",
               s.brand_color as "brandColor"
          from org_settings s join organization o on o.id = s.org_id where s.org_id = $1`,

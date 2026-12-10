@@ -1,6 +1,7 @@
 import { homeOf, screenOf, sees, type Screen } from '@struo/core/permissions';
 import { NoticeBell } from '@/components/NoticeBell.tsx';
 import { PushPrompt } from '@/components/PushToggle.tsx';
+import { InstallPrompt, useInstall } from '@/components/InstallPrompt.tsx';
 import { BrandMark } from '@/components/BrandMark.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -172,14 +173,10 @@ function OfficeLayout() {
   useEffect(() => { setTheme(readTheme()); }, []);
   useEffect(() => { setSideOpen(false); }, [path]);
   // Spec 084: installable office. The worker shows an « offline » page; it never keeps office data.
-  const [installer, setInstaller] = useState<{ prompt: () => Promise<void> } | null>(null);
+  // Spec 096: the offer is shown to everyone (InstallPrompt), and stays in the account menu.
+  const installer = useInstall();
   useEffect(() => {
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-    const offer = (event: Event) => { event.preventDefault(); setInstaller(event as unknown as { prompt: () => Promise<void> }); };
-    const done = () => setInstaller(null);
-    window.addEventListener('beforeinstallprompt', offer);
-    window.addEventListener('appinstalled', done);
-    return () => { window.removeEventListener('beforeinstallprompt', offer); window.removeEventListener('appinstalled', done); };
   }, []);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -217,7 +214,7 @@ function OfficeLayout() {
     <div className="layout">
       {sideOpen ? <button type="button" className="scrim only-m" aria-label={t('ui.close')} onClick={() => setSideOpen(false)} /> : null}
       <nav className={`sidebar ${sideOpen ? 'open' : ''}`} aria-label="Struo">
-        <div className="logo"><BrandMark size={26} /><span>struo</span></div>
+        <div className="logo"><BrandMark size={26} onDark /><span>struo</span></div>
         <Popover
           width={240}
           trigger={(props) => (
@@ -266,7 +263,7 @@ function OfficeLayout() {
           <AssistantButton />
           <Popover
             align="end"
-            trigger={(props) => <button type="button" className="btn small" {...props}><Plus size={15} /><span className="hide-m">{t('shell.create')}</span></button>}
+            trigger={(props) => <button type="button" className="btn small secondary" {...props}><Plus size={15} /><span className="hide-m">{t('shell.create')}</span></button>}
           >
             {(close) => (
               <>
@@ -295,7 +292,7 @@ function OfficeLayout() {
                   <div className="muted xsmall trunc">{viewer.email}</div>
                 </div>
                 <MenuItem icon={UserRound} onSelect={() => { close(); void navigate({ to: '/app/account' }); }}>{t('account.title')}</MenuItem>
-                {installer ? <MenuItem icon={MonitorDown} onSelect={() => { close(); void installer.prompt().finally(() => setInstaller(null)); }}>{t('shell.install')}</MenuItem> : null}
+                {installer.mode === 'prompt' ? <MenuItem icon={MonitorDown} onSelect={() => { close(); void installer.install(); }}>{t('shell.install')}</MenuItem> : null}
                 <div className="msep" />
                 <div className="mhead">{t('ui.theme')}</div>
                 <MenuItem icon={Sun} checked={theme === 'light'} onSelect={() => changeTheme('light')}>{t('ui.themeLight')}</MenuItem>
@@ -304,7 +301,7 @@ function OfficeLayout() {
                 <div className="msep" />
                 <div style={{ padding: '.25rem .6rem' }}><LanguageSwitch /></div>
                 <MenuItem icon={Keyboard} onSelect={() => { close(); setHelp(true); }} right="?">{t('shell.shortcuts')}</MenuItem>
-                <MenuItem icon={Palette} onSelect={() => { close(); window.location.href = '/app/system'; }}>{t('shell.system')}</MenuItem>
+                {viewer.platformAdmin ? <MenuItem icon={Palette} onSelect={() => { close(); window.location.href = '/app/system'; }}>{t('shell.system')}</MenuItem> : null}
                 <MenuItem icon={LogOut} onSelect={() => { close(); void signOut(); }}>{t('shell.signOut')}</MenuItem>
               </>
             )}
@@ -320,6 +317,7 @@ function OfficeLayout() {
           ) : null}
           <AnnouncementBar />
           <OfficeLicenceBar role={viewer.company.role} />
+          <InstallPrompt scope="app" />
           <PushPrompt />
           <div key={path} className="page-enter"><Outlet /></div>
         </main>

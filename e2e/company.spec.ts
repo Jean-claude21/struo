@@ -30,17 +30,20 @@ test('the site lead works offline, and it all leaves when the network is back', 
   await fitsWidth(page);
   await page.locator('.field-tabs button').filter({ hasText: 'Bureau' }).click();
   await context.setOffline(true);
-  await expect(page.locator('.sync-pill')).toContainText(/réseau|Hors|attente/iu);
+  // Spec 094: offline is said once, by the banner; the pill appears only when something waits.
+  await expect(page.locator('.fc-offline')).toContainText(/Pas de réseau/u);
   const item = `Ciment E2E ${Date.now()}`;
   await page.getByRole('button', { name: /Demander du matériel/u }).click();
   await page.locator('input[name="item"]').fill(item);
   await page.locator('input[name="quantity"]').fill('20 sacs');
   await page.getByRole('button', { name: /Envoyer la demande/u }).click();
   await expect(page.locator('body')).toContainText(item);
+  await expect(page.locator('.sync-pill')).toContainText(/attente|envoyer/iu);
   await shot(page, info, '21-field-offline-waiting');
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.locator('.sync-pill')).not.toContainText(/attente|Hors/iu, { timeout: 45_000 });
+  await expect(page.locator('.sync-pill')).toHaveCount(0, { timeout: 45_000 });
+  await expect(page.locator('.fc-offline')).toHaveCount(0);
   await shot(page, info, '22-field-back-online-sent');
   // The office was told: the request is in the owner's bell.
   const owner = await context.browser()!.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });

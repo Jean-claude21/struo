@@ -1,10 +1,12 @@
 // The client's space (spec 022): opened from a link, confirmed once by an e-mail code on this device,
 // then followed like a parcel — photos, steps, reports in plain words, milestones signed with a
 // finger, payments and messages. Phone first, one main action per screen.
+import { SiteBuilding } from '@/components/SiteBuilding.tsx';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, Check, CircleCheck, FileText, FolderOpen, HardHat, Home, KeyRound, Lock, Mail, MessageCircle, Send, Wallet } from 'lucide-react';
 import { LanguageSwitch } from '@/components/PublicHeader.tsx';
+import { InstallPrompt } from '@/components/InstallPrompt.tsx';
 import { SignaturePad, type SignaturePadHandle } from '@/components/SignaturePad.tsx';
 import { Modal, useToast } from '@/components/kit.tsx';
 import { decimalsOf, formatDate, formatMoney, parseMoney, todayIso } from '@/components/ui.tsx';
@@ -129,6 +131,7 @@ function SpaceView({ data }: { data: Space }) {
   const askAbout = (text: string) => { setAsk(text); setTab('messages'); };
   const { token } = Route.useParams();
   const cover = show.photos ? view.photos[0] : undefined;
+  const lateMilestone = view.milestones.filter((milestone) => !milestone.actualOn && milestone.plannedOn < todayIso(0)).sort((a, b) => a.plannedOn.localeCompare(b.plannedOn))[0];
   const tabs: { value: Tab; label: string; icon: typeof Home; badge?: number; hidden?: boolean }[] = [
     { value: 'home', label: t('clientApp.tabHome'), icon: Home },
     { value: 'reports', label: t('clientApp.tabReports'), icon: FileText },
@@ -137,26 +140,34 @@ function SpaceView({ data }: { data: Space }) {
   ];
   return (
     <div className="client-app" style={brand ? { ['--brand' as string]: brand } : undefined}>
-      {/* Spec 090: the client's space opens on their site: its latest validated photo, its progress. */}
-      <header className={`ca-hero ${cover ? '' : 'plain'}`}>
-        {cover ? <img src={`/api/portal/${token}/file/${cover.id}`} alt="" /> : null}
-        <div className="ca-hero-top">
-          <span className="ca-logo">{view.company.name.split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}</span>
-          <span className="grow trunc">{view.company.name}</span>
-          <LanguageSwitch />
-        </div>
-        <div className="ca-hero-bottom">
-          <div className="grow" style={{ minWidth: 0 }}>
-            <span className="ca-hero-kicker">{t('clientApp.yourSite')}</span>
-            <h1 className="trunc">{view.project.name}</h1>
-          </div>
-          <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={t('clientApp.progressDone', { pct: view.project.progress })}>
-            <circle cx="38" cy="38" r="33" fill="rgba(19,32,24,.55)" stroke="rgba(255,255,255,.2)" strokeWidth="6" />
-            <circle className="ca-ring" cx="38" cy="38" r="33" fill="none" stroke="#f0a27f" strokeWidth="6" strokeLinecap="round" strokeDasharray="207.3" strokeDashoffset={207.3 * (1 - view.project.progress / 100)} transform="rotate(-90 38 38)" />
-            <text x="38" y="43" textAnchor="middle" className="ca-ring-text">{view.project.progress} %</text>
-          </svg>
-        </div>
+      {/* Spec 094: the space opens on the project drawn at its validated progress, in the company's voice. */}
+      <header className="cb-top">
+        <span className="ca-logo">{view.company.name.split(/\s+/u).slice(0, 2).map((word) => word[0]).join('').toUpperCase()}</span>
+        <span className="grow trunc">{view.company.name}</span>
+        <LanguageSwitch />
       </header>
+      {tab === 'home' ? (
+        <section className="cb-hero" aria-labelledby="cb-title">
+          <div className="cb-words">
+            <h1 id="cb-title">{t('portalx.built', { pct: view.project.progress })}</h1>
+            <p>{view.project.name}{view.project.endDate ? ` · ${t('portalx.end', { date: date(view.project.endDate) })}` : ''}</p>
+          </div>
+          <SiteBuilding size="hero" progressPct={view.project.progress} late={Boolean(lateMilestone)} label={t('portalx.drawn', { pct: view.project.progress })} />
+          {lateMilestone ? (
+            <div className="cb-late" role="note">
+              <b>{t('portalx.lateTitle', { name: lateMilestone.name })}</b>
+              <p>{t('portalx.lateText', { date: date(lateMilestone.plannedOn), company: view.company.name })}{view.project.endDate ? ` ${t('portalx.lateEnd', { date: date(view.project.endDate) })}` : ''}</p>
+              {show.messages ? <button type="button" className="btn secondary small" onClick={() => askAbout(t('portalx.lateAsk', { name: lateMilestone.name }))}>{t('portalx.ask', { company: view.company.name })}</button> : null}
+            </div>
+          ) : null}
+          {cover ? (
+            <figure className="cb-photo">
+              <img src={`/api/portal/${token}/file/${cover.id}`} alt={cover.note ?? cover.phase ?? ''} />
+              <figcaption>{t('portalx.lastPhoto', { date: date(cover.takenAt.slice(0, 10)) })}{cover.note ? ` · ${cover.note}` : ''}</figcaption>
+            </figure>
+          ) : null}
+        </section>
+      ) : null}
 
       {tab === 'home' ? <HomeTab data={data} money={money} date={date} onTab={setTab} onSign={setSigning} /> : null}
       {tab === 'reports' ? <ReportsTab data={data} date={date} onAsk={show.messages ? askAbout : null} /> : null}
@@ -217,7 +228,7 @@ function HomeTab({ data, money, date, onTab, onSign }: {
         {toSign.map((milestone) => (
           <section key={milestone.id} className="card stack ca-todo">
             <b>{t('clientPortal.validateMilestone', { name: milestone.name })}</b>
-            <button type="button" className="btn block" onClick={() => onSign(milestone)}>{t('clientPortal.seeAndValidate')}</button>
+            <button type="button" className="btn block secondary" onClick={() => onSign(milestone)}>{t('clientPortal.seeAndValidate')}</button>
           </section>
         ))}
         {dueNow.map((invoice) => (
@@ -261,6 +272,7 @@ function HomeTab({ data, money, date, onTab, onSign }: {
         </div>
       ) : null}
 
+      <InstallPrompt scope={`portal-${token}`} textKey="install.textPortal" iosKey="clientApp.installIos" />
       <InstallCard pushKey={data.pushKey} returning={Boolean(data.since)} />
       <EmailChoice optOut={data.emailOptOut} />
     </div>
@@ -492,12 +504,12 @@ function ClaimDialog({ invoice, money, onClose, onDone }: { invoice: Space['view
   );
 }
 
-/** Installs the space on the phone, then turns notifications on (from the second visit). */
+/** Turns notifications on (from the second visit). Spec 096: installing is offered by InstallPrompt. */
 function InstallCard({ pushKey, returning }: { pushKey: string | null; returning: boolean }) {
   const { t } = useI18n();
   const { token } = Route.useParams();
   const toast = useToast();
-  const [state, setState] = useState<'hidden' | 'ask' | 'ios' | 'done'>('hidden');
+  const [state, setState] = useState<'hidden' | 'ask' | 'done'>('hidden');
   const [prompt, setPrompt] = useState<(Event & { prompt: () => Promise<void> }) | null>(null);
   useEffect(() => {
     if (!returning) return;
@@ -508,7 +520,8 @@ function InstallCard({ pushKey, returning }: { pushKey: string | null; returning
     try { dismissed = localStorage.getItem(`struo-install-${token}`) === 'no'; } catch { /* private mode */ }
     if (dismissed) return;
     if (canPush && Notification.permission === 'granted') { setState('done'); return; }
-    if (ios && !standalone) { setState('ios'); return; }
+    // An iPhone receives notifications only once installed: InstallPrompt says how, then this card asks.
+    if (ios && !standalone) return;
     if (canPush && Notification.permission === 'default') setState('ask');
     const onPrompt = (event: Event) => { event.preventDefault(); setPrompt(event as Event & { prompt: () => Promise<void> }); };
     window.addEventListener('beforeinstallprompt', onPrompt);
@@ -531,10 +544,10 @@ function InstallCard({ pushKey, returning }: { pushKey: string | null; returning
   return (
     <section className="card stack ca-install">
       <b>{t('clientApp.installTitle')}</b>
-      <p className="small" style={{ margin: 0 }}>{state === 'ios' ? t('clientApp.installIos') : t('clientApp.installText')}</p>
+      <p className="small" style={{ margin: 0 }}>{t('clientApp.installText')}</p>
       <div className="pair">
         <button type="button" className="btn ghost" onClick={dismiss}>{t('clientApp.later')}</button>
-        {state === 'ask' ? <button type="button" className="btn" onClick={() => void enable()}><Bell size={16} />{t('clientApp.enable')}</button> : <span />}
+        <button type="button" className="btn" onClick={() => void enable()}><Bell size={16} />{t('clientApp.enable')}</button>
       </div>
     </section>
   );

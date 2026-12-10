@@ -70,7 +70,7 @@ function Onboarding() {
                 </select></span>
               </Field>
               <Field label={t('onboarding.currency')}><input key={`c-${country}`} name="currencyCode" defaultValue={preset.currency} maxLength={3} required pattern="[A-Za-z]{3}" /></Field>
-              <Field label={t('onboarding.vat')}><input key={`v-${country}`} name="vat" defaultValue={String(preset.vat)} inputMode="decimal" required /></Field>
+              <Field label={t('onboarding.vat')}><input key={`v-${country}`} name="vat" defaultValue={preset.vat === null ? '' : String(preset.vat)} inputMode="decimal" required /></Field>
               <Field label={t('onboarding.retention')}><input name="retention" defaultValue="5" inputMode="decimal" required /></Field>
               <Field label={t('onboarding.locale')}>
                 <select name="locale" defaultValue={locale}><option value="fr">Français</option><option value="en">English</option></select>

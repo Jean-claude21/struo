@@ -89,6 +89,37 @@ export async function marginByProject(db: Db, actor: Actor) {
   });
 }
 
+/**
+ * Spec 100: the expenses page's totals, from the database (never summed in the browser, and over
+ * every expense, not only the rows the page lists): spent, invoiced and margin over open sites, and
+ * the spending per category, per site and per supplier (the table's groups).
+ */
+export async function expenseSummary(db: Db, actor: Actor) {
+  return asActor(db, actor, async (tx) => {
+    const totals = await tx.query<{ spentMinor: number; invoicedMinor: number; marginMinor: number; marginPct: number | null }>(
+      `select coalesce(sum(f.spent_minor), 0)::float8 as "spentMinor", coalesce(sum(f.invoiced_minor), 0)::float8 as "invoicedMinor",
+              coalesce(sum(f.invoiced_minor - f.spent_minor), 0)::float8 as "marginMinor",
+              case when sum(f.invoiced_minor) > 0 then round(sum(f.invoiced_minor - f.spent_minor)::numeric * 100 / sum(f.invoiced_minor))::int end as "marginPct"
+         from project p join project_finance f on f.project_id = p.id where p.org_id = $1 and p.archived_at is null`,
+      [actor.orgId]);
+    const groups = await tx.query<{ kind: 'category' | 'site' | 'supplier'; key: string; totalMinor: number }>(
+      `select 'category' as kind, e.category as key, sum(e.amount_minor)::float8 as "totalMinor" from expense e where e.org_id = $1 group by e.category
+       union all
+       select 'site', p.code, sum(e.amount_minor)::float8 from expense e join project p on p.id = e.project_id where e.org_id = $1 group by p.code
+       union all
+       select 'supplier', coalesce(e.supplier, ''), sum(e.amount_minor)::float8 from expense e where e.org_id = $1 group by coalesce(e.supplier, '')`,
+      [actor.orgId]);
+    const shares = await tx.query<{ key: string; pct: number }>(
+      `select category as key, round(sum(amount_minor)::numeric * 100 / nullif(sum(sum(amount_minor)) over (), 0))::int as pct
+         from expense where org_id = $1 group by category`, [actor.orgId]);
+    const by = (kind: string) => Object.fromEntries(groups.rows.filter((row) => row.kind === kind).map((row) => [row.key, Number(row.totalMinor)]));
+    return {
+      ...totals.rows[0]!, byCategory: by('category'), bySite: by('site'), bySupplier: by('supplier'),
+      categoryPct: Object.fromEntries(shares.rows.map((row) => [row.key, row.pct])) as Record<string, number>,
+    };
+  });
+}
+
 /** Profitability per segment (project type). */
 export async function marginBySegment(db: Db, actor: Actor) {
   return asActor(db, actor, async (tx) => {

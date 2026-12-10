@@ -12,6 +12,7 @@ import {
 import { InvoiceLookSettings } from '@/components/InvoiceLookSettings.tsx';
 import { getLicenseOffer, redeemLicense } from '@/features/settings/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
+import { sortedCountries } from '@/features/settings/countries.ts';
 import { ChecklistSettings } from '@/components/ChecklistSettings.tsx';
 import { ReportSettings } from '@/components/ReportSettings.tsx';
 import { lines, planWords, Rich } from '@/components/PlanWords.tsx';
@@ -51,7 +52,12 @@ function Settings() {
 }
 
 function CompanyTab({ data }: { data: Data }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  // Named lists instead of ISO codes to type; the company's current value always stays selectable.
+  const presets = sortedCountries(locale);
+  const countries = presets.some((country) => country.code === data.settings.countryCode) ? presets : [{ code: data.settings.countryCode, name: data.settings.countryCode }, ...presets];
+  const currencies = [...new Set([data.settings.currencyCode, ...presets.map((country) => country.currency)])].sort();
+  const currencyName = (code: string) => { try { return new Intl.DisplayNames([locale], { type: 'currency' }).of(code) ?? code; } catch { return code; } };
   const { run, error, busy } = useAction();
   const [saved, setSaved] = useState(false);
   const s = data.settings;
@@ -81,11 +87,15 @@ function CompanyTab({ data }: { data: Data }) {
           <Field label={t('onboarding.companyName')}>
             <input name="name" defaultValue={s.name} required />
           </Field>
-          <Field label={t('onboarding.country')}>
-            <input name="countryCode" defaultValue={s.countryCode} maxLength={2} required />
+          <Field label={t('onb.country')}>
+            <select name="countryCode" defaultValue={s.countryCode} required>
+              {countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+            </select>
           </Field>
-          <Field label={t('onboarding.currency')}>
-            <input name="currencyCode" defaultValue={s.currencyCode} maxLength={3} required />
+          <Field label={t('onb.currency')}>
+            <select name="currencyCode" defaultValue={s.currencyCode} required>
+              {currencies.map((code) => <option key={code} value={code}>{code} · {currencyName(code)}</option>)}
+            </select>
           </Field>
           <Field label={t('onboarding.vat')}>
             <input name="vat" defaultValue={String(s.vatBps / 100)} inputMode="decimal" required />
@@ -363,7 +373,7 @@ function IntegrationsTab({ data }: { data: Data }) {
 
 function SubscriptionTab({ data }: { data: Data }) {
   const { t, locale } = useI18n();
-  const { plan, users, projects, trialEndsAt, paidUntil, paymentDue } = data.subscription;
+  const { plan, users, projects, paidUntil, paymentDue } = data.subscription;
   const { run, error, busy } = useAction();
   const payable = data.plans.filter((candidate) => candidate.priceMinor > 0);
   const [planCode, setPlanCode] = useState(payable.find((candidate) => candidate.code === plan.code)?.code ?? payable[0]?.code ?? '');
@@ -382,7 +392,7 @@ function SubscriptionTab({ data }: { data: Data }) {
           {plan.maxUsers ? t('landing.users', { n: plan.maxUsers }) : t('landing.usersUnlimited')} ·{' '}
           {plan.maxProjects ? t('landing.projects', { n: plan.maxProjects }) : t('landing.projectsUnlimited')}
         </p>
-        {plan.code === 'trial' ? <p>{t('dashboard.trialEnds', { date: date(trialEndsAt) })}</p> : null}
+        {plan.code === 'free' ? <p>{t('free.noEnd')}</p> : null}
         {paidUntil ? <p>{t('settings.paidUntil', { date: date(paidUntil) })}</p> : null}
         {paymentDue ? <p className="error">{t('settings.paymentDue')}</p> : null}
       </section>

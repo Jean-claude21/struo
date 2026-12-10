@@ -45,6 +45,9 @@ describe('the money to come (spec 053)', () => {
     // No pace of spending in a new company: the balance only moves with the dated money.
     expect(forecast.at.d90).toBe(5_000_000 + inflow - 800_000);
     expect(forecast.lowest.balanceMinor).toBeLessThanOrEqual(forecast.at.d90);
+    // Spec 094: the cushion is two weeks of the forecast outgoings (here the 800 000 bill spread over 13 weeks).
+    expect(forecast.threshold).toEqual({ minor: Math.round((800_000 / 13) * 2), weeks: 2 });
+    expect(forecast.below).toBeNull();
     await expect(cashForecast(db.app, engineer)).rejects.toThrow();
   });
 

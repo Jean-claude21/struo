@@ -53,7 +53,9 @@ export function MoneyCell({ minor, currency, strong }: { minor: number; currency
   const digits = decimalsOf(currency);
   const text = new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
     .format(minor / 10 ** digits).replace(/\u202f/gu, ' ');
-  return <span className={`cell-money ${strong ? 'strong' : ''}`}><span className="num">{text}</span><span className="cur">{currency}</span></span>;
+  // The same sign as everywhere else (« F CFA », « € »), not the ISO code.
+  const sign = new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency }).formatToParts(0).find((part) => part.type === 'currency')?.value ?? currency;
+  return <span className={`cell-money ${strong ? 'strong' : ''}`}><span className="num">{text}</span><span className="cur">{sign}</span></span>;
 }
 
 /** What is paid of an invoice, and what is left. */
