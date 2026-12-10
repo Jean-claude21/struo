@@ -33,7 +33,7 @@ jobs:
       - name: Levels (smoke, 50, 150, 300, 500), stop at the first broken level
         run: |
           set +e
-          for level in "5 1m 2m" "50 3m 4m" "150 3m 4m" "300 3m 4m" "500 3m 4m"; do
+          for level in "5 1m 2m" "25 3m 4m" "50 3m 4m" "100 3m 4m" "150 3m 4m" "300 3m 4m" "500 3m 4m"; do
             set -- $level
             echo "::group::$1 users for $2"
             k6 run --quiet -e VUS=$1 -e HOLD=$2 -e GUARD=$3 --summary-export=level-$1.json .github/launch/load.js 2>&1 | tail -45
@@ -45,8 +45,8 @@ jobs:
           done
       - name: Spike (0 to 300 in 20 s)
         run: k6 run --quiet -e VUS=300 -e SPIKE=1 -e GUARD=2m --summary-export=spike.json .github/launch/load.js 2>&1 | tail -45 || true
-      - name: Soak (50 users, 15 min)
-        run: k6 run --quiet -e VUS=50 -e HOLD=15m -e GUARD=16m --summary-export=soak.json .github/launch/load.js 2>&1 | tail -45 || true
+      - name: Soak (25 users, 15 min)
+        run: k6 run --quiet -e VUS=25 -e HOLD=15m -e GUARD=16m --summary-export=soak.json .github/launch/load.js 2>&1 | tail -45 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

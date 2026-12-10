@@ -35,7 +35,7 @@ export function setup() {
 }
 
 const PUBLIC = [['/', 'fr'], ['/tarifs', 'fr'], ['/', 'en'], ['/demo', 'fr']];
-const OFFICE = ['/app', '/app/projects', '/app/finance', '/app/planning', '/app/files', '/app/field'];
+const OFFICE = ['/app', '/app/projects', '/app/finance', '/app/planning', '/app/documents', '/app/field'];
 
 export function visitor(data) {
   const office = data.cookie && Math.random() < 0.6;
