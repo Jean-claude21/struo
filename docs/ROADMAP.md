@@ -76,6 +76,7 @@ real external account · ⏳ next.
 | 097 | `097-formule-gratuite` | The 14-day trial gives way to a free plan with no end: 2 sites in progress, 5 people, every feature | 🟡 for review | `licence.test.ts`, `security.test.ts` |
 | 098 | `098-premiers-pas` | « Pour bien démarrer » on Today: first site, site lead invited, first report, client link — read from the data | 🟡 for review | `security.test.ts`, captures |
 | 099 | `099-equipe-chantier` | Who is on which site: site team with dates, « Chantiers » on Team and Crew, site leads see their sites | 🟡 for review | `team.test.ts`, captures |
+| 100 | `100-finitions` | Totals from the server (expenses, documents, planning), long amounts on phones, checkbox mark, honest document action | 🟡 for review | `specs/100-finitions/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.

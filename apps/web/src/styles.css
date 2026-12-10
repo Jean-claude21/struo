@@ -250,6 +250,8 @@ button.kpi-tile:hover { border-color: var(--line-strong); transform: translateY(
 .kpi-tile .k-value { font-size: 1.85rem; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 /* Long values (amounts) shrink with their tile so they never overflow; short ones keep their size. */
 .kpi-tile .k-value.long { font-size: clamp(1.05rem, 8.6cqi, 1.85rem); }
+/* spec 100: a big amount with its currency (« 420 000 000 F CFA ») stays whole on a phone */
+.kpi-tile .k-value.xlong { font-size: clamp(.85rem, 7.2cqi, 1.85rem); }
 /* KPI grids that must not leave one tile alone on a row: 4, 3, 2 or 1 columns. */
 .grid.kpi-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .grid.kpi-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -471,6 +473,9 @@ dialog::backdrop { background: var(--overlay); }
 .dt tr.sel td { background: var(--brand-soft); }
 .dt .sticky-col { position: sticky; left: 0; z-index: 1; }
 .dt th.sticky-col { z-index: 3; }
+/* spec 100: the selection box never shows the cell's overflow ellipsis (the 2 px mark beside it) */
+.dt .check-col { text-overflow: clip; padding-inline: 0; text-align: center; }
+.dt .check-col input { vertical-align: middle; margin: 0; }
 .dt .group-row td { background: var(--surface-2); font-weight: 600; height: 34px; color: var(--ink); cursor: pointer; }
 .dt .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
 .dt td.clickable { cursor: pointer; }

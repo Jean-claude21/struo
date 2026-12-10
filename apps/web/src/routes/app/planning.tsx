@@ -174,8 +174,7 @@ function Planning() {
   };
 
   const late = allMs.filter((milestone) => milestone.status === 'late');
-  const reached = allMs.filter((milestone) => milestone.status === 'done').length;
-  const onTime = allMs.filter((milestone) => milestone.status === 'done' && milestone.delayDays === 0).length;
+  const { reached, onTime } = data.stats;
   const worst = [...late].sort((a, b) => b.delayDays - a.delayDays)[0];
   const next = allMs.filter((milestone) => milestone.status === 'pending').sort((a, b) => a.plannedOn.localeCompare(b.plannedOn))[0];
 
@@ -198,10 +197,10 @@ function Planning() {
         {worst ? t('plan.headWorst', { site: worst.site.code, name: worst.name, n: worst.delayDays }) : next ? t('plan.headNext', { site: next.site.code, name: next.name, date: new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${next.plannedOn}T12:00:00`)) }) : null}
       </p>
       <div className="grid kpis">
-        <KpiTile icon={Diamond} label={t('views.milestones')} value={`${reached} / ${allMs.length}`} sub={`${allMs.length ? Math.round((reached / allMs.length) * 100) : 0} %`} />
+        <KpiTile icon={Diamond} label={t('views.milestones')} value={`${reached} / ${data.stats.total}`} sub={`${data.stats.reachedPct} %`} />
         <KpiTile icon={TriangleAlert} label={t('planning.late')} value={late.length} tone={late.length ? 'bad' : undefined}
-          sub={late.length ? `${t('plan.gap')} max +${Math.max(...late.map((milestone) => milestone.delayDays))} j` : t('plan.onTime')} subTone={late.length ? 'bad' : 'ok'} />
-        <KpiTile icon={CircleCheck} label={t('plan.onTimeShare')} value={`${reached ? Math.round((onTime / reached) * 100) : 0} %`} sub={t('plan.onTimeSince', { n: onTime, total: reached })} />
+          sub={data.stats.late ? `${t('plan.gap')} max +${data.stats.maxDelay} j` : t('plan.onTime')} subTone={late.length ? 'bad' : 'ok'} />
+        <KpiTile icon={CircleCheck} label={t('plan.onTimeShare')} value={`${data.stats.onTimePct} %`} sub={t('plan.onTimeSince', { n: onTime, total: reached })} />
       </div>
       <div className="row">
         <Seg label={t('planning.title')} value={mode} onChange={setMode} items={[

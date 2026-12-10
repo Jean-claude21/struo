@@ -41,8 +41,7 @@ function Documents() {
     catch { toast({ text: t('errors.generic'), kind: 'err' }); }
   };
 
-  const required = data.compliance.reduce((sum, row) => sum + row.required, 0);
-  const valid = data.compliance.reduce((sum, row) => sum + row.valid, 0);
+  const { required, valid, pct: compliancePct } = data.complianceTotal;
   const soon = data.documents.filter((doc) => doc.daysLeft !== null && doc.daysLeft >= 0 && doc.daysLeft <= 30);
   const expired = data.documents.filter((doc) => doc.status === 'expired');
   const toFix = data.documents.filter((doc) => doc.status === 'to_fix');
@@ -80,7 +79,7 @@ function Documents() {
         {!expired.length && !toFix.length && !soon.length ? <b>{t('docs.headAllGood')}</b> : null}
       </p>
       <div className="grid kpis">
-        <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${required ? Math.round((valid / required) * 100) : 0} %`} sub={`${valid} / ${required}`} tone="brand" />
+        <KpiTile icon={ShieldCheck} label={t('docs.global')} value={`${compliancePct} %`} sub={`${valid} / ${required}`} tone="brand" />
         <KpiTile icon={CalendarClock} label={t('docs.expiringSoon')} value={soon.length} subTone={soon.length ? 'warn' : undefined} sub={t('docs.reminders')} />
         <KpiTile icon={TriangleAlert} label={t('docs.expired')} value={expired.length} tone={expired.length ? 'bad' : undefined} />
         <KpiTile icon={FolderOpen} label={t('docs.libraryTab')} value={data.files.length} sub={t('views.count', { n: data.files.length })} />

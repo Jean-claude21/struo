@@ -81,7 +81,7 @@ function ProjectPage() {
         {sees(data.role, 'finance') ? (
           <>
             <KpiTile label={t('dashboard.collected')} value={money(project.finance.collectedMinor)} sub={`${project.collectedPct} % · ${t('dashboard.invoiced')} ${project.finance.invoicedPct} %`} />
-            <KpiTile label={t('expenses.spent')} value={money(project.finance.spentMinor)} sub={`${project.budgetMinor ? Math.round((project.finance.spentMinor / project.budgetMinor) * 100) : 0} % ${t('projects.budget').toLowerCase()}`} />
+            <KpiTile label={t('expenses.spent')} value={money(project.finance.spentMinor)} sub={t('finish.ofBudget', { pct: project.budgetMinor ? Math.round((project.finance.spentMinor / project.budgetMinor) * 100) : 0 })} />
             <KpiTile label={t('dashboard.overdue')} value={money(project.finance.overdueMinor)} tone={project.finance.overdueMinor > 0 ? 'bad' : undefined} />
           </>
         ) : null}

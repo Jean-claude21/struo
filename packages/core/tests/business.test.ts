@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   actorFromApiKey, addDocument, addExpense, addMilestone, createApiKey, createInvoice, createPortalLink, createProject,
-  getProject, importProjectsCsv, listAlerts, listDocuments, listInvoices, marginBySegment, portalPostMessage,
+  getProject, importProjectsCsv, listAlerts, listDocuments, listInvoices, marginBySegment, expenseSummary, portalPostMessage,
   portalValidateMilestone, portalView, receivablesAging, recordPayment, revokeApiKey, revokePortalLink, reviewReport,
   submitReport, financeSummary, operationsSummary, recentActivity, listProjects, listMilestones, gantt, listExpenses,
   marginByProject, complianceByProject, listReports, listIncidents, listPayments, listClients, getSettings, getSubscription,
@@ -115,6 +115,21 @@ describe('documents, planning and expenses (specs 006–008)', () => {
     await addExpense(db.app, owner, { projectId, category: 'materials', label: 'Ciment', amountMinor: 300_000 });
     const segments = await marginBySegment(db.app, owner);
     expect(segments.length).toBeGreaterThan(0);
+  });
+
+  it('sums the expenses page on the server, over every expense (spec 100)', async () => {
+    const other = await createTestCompany(db, 'Totaux SARL');
+    const { id: projectId } = await createProject(db.app, other, { name: 'Totaux', budgetMinor: 5_000_000, status: 'active' });
+    await createInvoice(db.app, other, { projectId, kind: 'final', amountMinor: 2_000_000, dueOn: today(5) });
+    await addExpense(db.app, other, { projectId, category: 'materials', label: 'Ciment', supplier: 'Dépôt A', amountMinor: 300_000 });
+    await addExpense(db.app, other, { projectId, category: 'materials', label: 'Fer', supplier: 'Dépôt A', amountMinor: 450_000 });
+    await addExpense(db.app, other, { projectId, category: 'labour', label: 'Équipe', amountMinor: 250_000 });
+    const summary = await expenseSummary(db.app, other);
+    expect(summary.spentMinor).toBe(1_000_000);
+    expect(summary.byCategory).toEqual({ materials: 750_000, labour: 250_000 });
+    expect(summary.categoryPct).toEqual({ materials: 75, labour: 25 });
+    expect(summary.bySupplier['Dépôt A']).toBe(750_000);
+    expect(Object.values(summary.bySite)).toEqual([1_000_000]);
   });
 });
 
