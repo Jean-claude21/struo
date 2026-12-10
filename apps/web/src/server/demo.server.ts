@@ -95,9 +95,10 @@ export async function claimSandbox(rt: Runtime, visitor: string): Promise<Sandbo
   if (active.rows[0]!.n >= MAX_ACTIVE) throw new DomainError('demo_unavailable', 409);
   const claim = (orgId: string | null) => rt.owner.query<SandboxRow>(
     `update demo_sandbox set status = 'assigned', visitor_hash = $1, assigned_at = now(), expires_at = now() + make_interval(hours => $2)
-      where org_id = coalesce($3, (select org_id from demo_sandbox where status = 'ready' order by created_at limit 1 for update skip locked))
+      where org_id = coalesce($3, (select org_id from demo_sandbox where status = 'ready' and version is not distinct from $4 order by created_at limit 1 for update skip locked))
         and status = 'ready'
-      returning org_id, accounts, password_enc, portal_token, expires_at`, [hash, TTL_HOURS, orgId]);
+      returning org_id, accounts, password_enc, portal_token, expires_at`, [hash, TTL_HOURS, orgId, rt.env.APP_VERSION || null]);
+  // Only a copy made by this version: right after a deploy, older copies wait to be made again.
   let claimed = (await claim(null)).rows[0];
   // None ready: make one now and give it to this visitor only.
   if (!claimed) claimed = (await claim(await createSandbox(rt))).rows[0];
