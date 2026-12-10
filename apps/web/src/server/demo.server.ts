@@ -90,7 +90,15 @@ export async function claimSandbox(rt: Runtime, visitor: string): Promise<Sandbo
   const recent = await rt.owner.query<{ n: number }>(`select count(*)::int as n from demo_sandbox where visitor_hash = $1 and assigned_at > now() - interval '1 day'`, [hash]);
   // Spec 072: the founder sets the limit in the console (0: no limit).
   const perDay = await demoPerDay(rt.owner);
-  if (perDay > 0 && recent.rows[0]!.n >= perDay) throw new DomainError('demo_limit', 409);
+  if (perDay > 0 && recent.rows[0]!.n >= perDay) {
+    // Limit reached: give back this address's newest live copy rather than a dead end. Only refuse
+    // when none is left (the limit still caps how many copies one address can create).
+    const live = await rt.owner.query<SandboxRow>(
+      `select org_id, accounts, password_enc, portal_token, expires_at from demo_sandbox
+        where visitor_hash = $1 and status = 'assigned' and expires_at > now() order by assigned_at desc limit 1`, [hash]);
+    if (live.rows[0]) return live.rows[0];
+    throw new DomainError('demo_limit', 409);
+  }
   const active = await rt.owner.query<{ n: number }>(`select count(*)::int as n from demo_sandbox where status = 'assigned' and expires_at > now()`);
   if (active.rows[0]!.n >= MAX_ACTIVE) throw new DomainError('demo_unavailable', 409);
   const claim = (orgId: string | null) => rt.owner.query<SandboxRow>(
