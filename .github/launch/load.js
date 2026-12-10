@@ -27,21 +27,20 @@ export const options = {
 };
 
 export function setup() {
-  const res = http.get(`${STAGING}/api/demo/start?role=owner`, { redirects: 0 });
-  const jar = http.cookieJar().cookiesForURL(STAGING);
-  const cookie = Object.entries(jar).map(([name, values]) => `${name}=${values[0]}`).join('; ');
-  const ok = http.get(`${STAGING}/app`, { headers: { cookie }, redirects: 0 }).status === 200;
-  console.log(`demo session: ${res.status} → /app ${ok ? 'OK' : 'NOT SIGNED IN'}`);
-  return { cookie: ok ? cookie : '' };
+  // The demo session is opened once by the workflow (opening a copy can take a minute when none is ready).
+  const cookie = __ENV.COOKIE || '';
+  const ok = cookie && http.get(`${STAGING}/app`, { headers: { cookie }, redirects: 0 }).status === 200;
+  if (!ok) throw new Error('demo session not signed in');
+  return { cookie };
 }
 
-const PUBLIC = ['/', '/tarifs', '/en', '/demo'];
+const PUBLIC = [['/', 'fr'], ['/tarifs', 'fr'], ['/', 'en'], ['/demo', 'fr']];
 const OFFICE = ['/app', '/app/projects', '/app/finance', '/app/planning', '/app/files', '/app/field'];
 
 export function visitor(data) {
   const office = data.cookie && Math.random() < 0.6;
-  const path = office ? OFFICE[Math.floor(Math.random() * OFFICE.length)] : PUBLIC[Math.floor(Math.random() * PUBLIC.length)];
-  const res = http.get(`${STAGING}${path}`, { headers: office ? { cookie: data.cookie } : {}, redirects: 0, tags: { zone: 'staging', page: office ? 'office' : 'public' } });
+  const [path, lang] = office ? [OFFICE[Math.floor(Math.random() * OFFICE.length)], 'fr'] : PUBLIC[Math.floor(Math.random() * PUBLIC.length)];
+  const res = http.get(`${STAGING}${path}`, { headers: office ? { cookie: data.cookie } : { 'accept-language': lang }, redirects: 0, tags: { zone: 'staging', page: office ? 'office' : 'public' } });
   check(res, { 'status 200': (r) => r.status === 200 });
   sleep(1 + Math.random() * 2);
 }

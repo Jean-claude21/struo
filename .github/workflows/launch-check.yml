@@ -22,6 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: grafana/setup-k6-action@v1
+      - name: Open one demo session (timed)
+        run: |
+          start=$(date +%s)
+          curl -s -o /dev/null -c jar.txt --max-time 300 "https://struo-staging.kete.digital/api/demo/start?role=owner"
+          echo "demo opened in $(( $(date +%s) - start )) s" | tee demo-open.txt
+          cookie=$(awk 'NF>=7 && $1 !~ /^#/ || $1 ~ /^#HttpOnly_/ {print $6"="$7}' jar.txt | paste -sd ';' - | sed 's/;/; /g')
+          echo "::add-mask::$cookie"
+          echo "COOKIE=$cookie" >> "$GITHUB_ENV"
       - name: Levels (smoke, 50, 150, 300, 500), stop at the first broken level
         run: |
           set +e
@@ -46,3 +54,4 @@ jobs:
           path: |
             *.json
             levels.txt
+            demo-open.txt
