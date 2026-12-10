@@ -77,6 +77,7 @@ real external account · ⏳ next.
 | 098 | `098-premiers-pas` | « Pour bien démarrer » on Today: first site, site lead invited, first report, client link — read from the data | 🟡 for review | `security.test.ts`, captures |
 | 099 | `099-equipe-chantier` | Who is on which site: site team with dates, « Chantiers » on Team and Crew, site leads see their sites | 🟡 for review | `team.test.ts`, captures |
 | 100 | `100-finitions` | Totals from the server (expenses, documents, planning), long amounts on phones, checkbox mark, honest document action | 🟡 for review | `specs/100-finitions/spec.md` |
+| 101 | `101-landing-soft` | The « soft » landing: the visitor picks their role, real product in euros, pricing and call-back on /tarifs, Umami clicks | 🟡 for review | `specs/101-landing-soft/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.
