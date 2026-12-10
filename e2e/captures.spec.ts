@@ -5,18 +5,18 @@ import { isMobile, shot } from './helpers.ts';
 
 test.skip(!process.env.CAPTURE, 'captures run on demand (CAPTURE=1)');
 
-/** Opens the demo of a role (its own private copy) and hides the demo banner for a clean screen. */
+/** Opens the shared demo as a role (spec 103) and hides the demo banner and offers for a clean screen. */
 async function openDemo(page: Page, role: string) {
   await page.goto(`/api/demo/start?role=${role}`);
   await page.waitForLoadState('networkidle');
   if (page.url().includes('error=')) throw new Error(`demo refused: ${page.url()}`);
-  await page.addStyleTag({ content: '.demo-bar{display:none!important} .push-prompt{display:none!important}' });
+  await page.addStyleTag({ content: '.demo-bar{display:none!important} .push-prompt{display:none!important} .shell-prompts{display:none!important}' });
 }
 
 async function capture(page: Page, info: Parameters<typeof shot>[1], path: string, name: string) {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
-  await page.addStyleTag({ content: '.demo-bar{display:none!important} .push-prompt{display:none!important}' });
+  await page.addStyleTag({ content: '.demo-bar{display:none!important} .push-prompt{display:none!important} .shell-prompts{display:none!important}' });
   await page.waitForTimeout(1500);
   await shot(page, info, `cap-${name}`);
 }

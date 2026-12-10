@@ -9,8 +9,8 @@ import { runtime } from '@/server/runtime.server.ts';
 const LANDING: Record<Exclude<DemoRole, 'client'>, string> = { owner: '/app', engineer: '/app/field', site_lead: '/field', accountant: '/app/finance' };
 
 /**
- * Opens the demo as a role (spec 042): the visitor's own copy (the one they are already in, or a new
- * one), signed in as that role's account, without any form. « client » opens the client space.
+ * Opens the demo as a role (spec 042): the shared copy (spec 103), signed in as that role's account,
+ * without any form. « client » opens the client space.
  */
 export const Route = createFileRoute('/api/demo/start')({
   server: {
@@ -22,9 +22,7 @@ export const Route = createFileRoute('/api/demo/start')({
         const back = (error: string) => Response.redirect(new URL(`/demo?error=${error}`, rt.env.APP_BASE_URL), 302);
         try {
           const session = await rt.auth.api.getSession({ headers: request.headers });
-          // The proxy appends the real address at the end of the chain; what a visitor sends is ignored.
-          const visitor = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || request.headers.get('x-real-ip') || 'local';
-          const sandbox = (session ? await sandboxOfUser(rt, session.user.id) : null) ?? (await claimSandbox(rt, visitor));
+          const sandbox = (session ? await sandboxOfUser(rt, session.user.id) : null) ?? (await claimSandbox(rt));
           // Spec 055: demos opened, by role, for the founder's console.
           await recordPlatformEvent(rt.owner, { kind: 'demo_opened', name: role });
           if (role === 'client') {
@@ -46,7 +44,7 @@ export const Route = createFileRoute('/api/demo/start')({
           headers.append('set-cookie', `${ORG_COOKIE}=${sandbox.org_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${rt.env.APP_BASE_URL.startsWith('https://') ? '; Secure' : ''}`);
           return new Response(null, { status: 302, headers });
         } catch (error) {
-          if (error instanceof DomainError) return back(error.code === 'demo_limit' ? 'limit' : 'unavailable');
+          if (error instanceof DomainError) return back('unavailable');
           reportError(error, { where: 'demo:start' });
           return back('unavailable');
         }

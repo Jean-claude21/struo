@@ -5,6 +5,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { formatMoney } from '@/components/ui.tsx';
 import { getReport } from '@/features/office/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 type Search = { from?: string; to?: string };
 
@@ -13,7 +14,7 @@ export const Route = createFileRoute('/print/report')({
     ...(typeof search.from === 'string' ? { from: search.from } : {}), ...(typeof search.to === 'string' ? { to: search.to } : {}),
   }),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => getReport({ data: deps }),
+  loader: ({ deps }) => known(getReport({ data: deps })),
   component: ReportPrint,
 });
 

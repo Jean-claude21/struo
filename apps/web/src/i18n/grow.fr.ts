@@ -144,12 +144,7 @@ export const growFr = {
   },
   demoLimit: {
     title: "Démo sans compte",
-    perDay: "Démos par adresse et par jour (0 = illimité)",
-    limited: "Une même adresse peut ouvrir {n} démo(s) par jour. Au-delà, le visiteur est invité à revenir demain ou à créer son espace.",
-    unlimited: "Aucune limite : chaque adresse peut ouvrir autant de démos qu’elle veut (150 copies ouvertes au même moment au plus, pour protéger la base).",
-    note: "Utile pour tester vous-même ou pendant une présentation. Chaque démo est une copie privée effacée après 24 h.",
-    open: "Ouvrir sans limite",
-    reset: "Remettre les compteurs du jour à zéro",
+    shared: "Une seule démo, la même pour tous les visiteurs, en lecture seule. Elle est refaite chaque jour et à chaque nouvelle version : rien à régler.",
   },
   leadMail: {
     subject: "Nouvelle demande de rappel : {name} ({company})",

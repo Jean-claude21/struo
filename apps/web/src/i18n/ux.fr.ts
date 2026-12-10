@@ -1596,8 +1596,7 @@ export const uxFr = {
   demo: {
     barLabel: "Mode démonstration",
     pill: "Démo",
-    barText: "Entreprise fictive, rien que pour vous jusqu’à {until} · rien n’est envoyé",
-    barTextShared: "Entreprise fictive de démonstration · rien n’est envoyé",
+    barTextShared: "Entreprise fictive, la même pour tous · lecture seule · rien n’est envoyé",
     seeAs: "Voir comme",
     roles: {
       owner: "Gérante",
@@ -1609,7 +1608,7 @@ export const uxFr = {
     create: "Créer mon espace",
     page: {
       eyebrow: "Démo sans compte",
-      title: "Entrez dans une vraie entreprise de BTP. Elle est fictive, et rien qu’à vous.",
+      title: "Entrez dans une vraie entreprise de BTP. Elle est fictive, et la même pour tous.",
       lead: "Kekeli Construction a 9 chantiers, une équipe de 7 personnes et un an d’historique. Choisissez par quels yeux regarder : vous pourrez changer à tout moment.",
       ownerTitle: "Voir tous mes chantiers d’un coup d’œil",
       ownerBody: "L’écran « Aujourd’hui », les retards, les impayés, les indicateurs.",
@@ -1618,10 +1617,9 @@ export const uxFr = {
       clientTitle: "Suivre ma maison comme un colis",
       clientBody: "Photos, étapes à signer et paiement, côté client.",
       open: "Ouvrir la démo",
-      preparing: "Préparation de votre entreprise…",
+      preparing: "Ouverture de la démo…",
       alsoAs: "Ou voir comme :",
-      note: "Votre copie est privée, effacée après 24 heures. Aucun e-mail ni message WhatsApp ne part. Aucune donnée personnelle demandée.",
-      errLimit: "Vous avez déjà ouvert plusieurs démos aujourd’hui. Revenez demain, ou créez votre espace : c’est gratuit pour 2 chantiers et 5 personnes.",
+      note: "Tous les visiteurs voient la même entreprise, en lecture seule : vous regardez tout, rien n’y est modifié. Aucun e-mail ni message WhatsApp ne part. Aucune donnée personnelle demandée.",
       errUnavailable: "La démo est momentanément indisponible. Réessayez dans une minute.",
     },
   },

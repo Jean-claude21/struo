@@ -4,9 +4,10 @@ import { ArrowLeft, Download } from 'lucide-react';
 import { ClientReportView } from '@/components/ClientReportView.tsx';
 import { getPortalReport } from '@/features/portal/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/portal_/$token/report/$id')({
-  loader: ({ params }) => getPortalReport({ data: { token: params.token, id: params.id } }),
+  loader: ({ params }) => known(getPortalReport({ data: { token: params.token, id: params.id } })),
   component: PortalReport,
 });
 

@@ -23,12 +23,13 @@ import { ChevronLeft, ChevronRight, FileText, Pencil, Plus } from 'lucide-react'
 import { ClientReportTab } from '@/components/ClientReportEditor.tsx';
 import { MaterialRequests } from '@/components/MaterialRequests.tsx';
 import { SiteTeam } from '@/components/SiteTeam.tsx';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/app/projects/$projectId')({
   validateSearch: (search: Record<string, unknown>): { tab?: string; report?: string } => ({
     ...(typeof search.tab === 'string' ? { tab: search.tab } : {}), ...(typeof search.report === 'string' ? { report: search.report } : {}),
   }),
-  loader: ({ params }) => getProjectPage({ data: { id: params.projectId } }),
+  loader: ({ params }) => known(getProjectPage({ data: { id: params.projectId } })),
   component: ProjectPage,
 });
 

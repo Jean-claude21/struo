@@ -12,9 +12,10 @@ import { DateText, formatMoney, parseMoney } from '@/components/ui.tsx';
 import { formatDate } from '@/components/ui.tsx';
 import { deleteDraftInvoice, getInvoiceEditor, issueInvoice, saveDraftInvoice } from '@/features/office/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/app/invoices/$invoiceId')({
-  loader: ({ params }) => getInvoiceEditor({ data: { id: params.invoiceId } }),
+  loader: ({ params }) => known(getInvoiceEditor({ data: { id: params.invoiceId } })),
   component: InvoiceEditor,
 });
 
