@@ -302,7 +302,7 @@ type Loaded = Awaited<ReturnType<typeof getInvoiceEditor>>;
 function IssuedInvoice({ invoice, follow, role, channels, totals }: {
   invoice: Edit; follow: NonNullable<Loaded['follow']>; role: string; channels: Loaded['channels']; totals: [string, number, boolean?][];
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const router = useRouter();
   const money = (minor: number) => formatMoney(locale, minor, invoice.currencyCode);
   const { row, payments } = follow;
@@ -389,7 +389,7 @@ function IssuedInvoice({ invoice, follow, role, channels, totals }: {
           </Panel>
           <Panel title={t('invx.reminders')}>
             <p className="small" style={{ margin: 0 }}>{row.reminders
-              ? t('invx.remindersSome', { n: row.reminders, date: row.lastReminderAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(row.lastReminderAt)) : '' })
+              ? t('invx.remindersSome', { n: row.reminders, date: row.lastReminderAt ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: zone }).format(new Date(row.lastReminderAt)) : '' })
               : t('invx.remindersNone')}</p>
           </Panel>
           <p className="small muted">{t('inv.frozen')} <DateText value={invoice.issuedOn} /></p>

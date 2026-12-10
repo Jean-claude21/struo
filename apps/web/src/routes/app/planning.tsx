@@ -194,7 +194,7 @@ function Planning() {
       </PageHeader>
       <p className="mn-phrase">
         <b className={late.length ? 'is-hot' : undefined}>{late.length ? t(late.length === 1 ? 'plan.headLateOne' : 'plan.headLate', { n: late.length }) : t('plan.headNoLate')}</b>{' '}
-        {worst ? t('plan.headWorst', { site: worst.site.code, name: worst.name, n: worst.delayDays }) : next ? t('plan.headNext', { site: next.site.code, name: next.name, date: new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' }).format(new Date(`${next.plannedOn}T12:00:00`)) }) : null}
+        {worst ? t('plan.headWorst', { site: worst.site.code, name: worst.name, n: worst.delayDays }) : next ? t('plan.headNext', { site: next.site.code, name: next.name, date: new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${next.plannedOn}T12:00:00Z`)) }) : null}
       </p>
       <div className="grid kpis">
         <KpiTile icon={Diamond} label={t('views.milestones')} value={`${reached} / ${data.stats.total}`} sub={`${data.stats.reachedPct} %`} />

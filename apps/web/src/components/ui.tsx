@@ -40,11 +40,13 @@ export function parseMoney(text: string, currency: string): number | null {
   return Number(whole) * 10 ** decimals + Number(fraction.padEnd(decimals, '0') || 0);
 }
 
-export function formatDate(locale: string, value: string | null | undefined, withTime = false): string {
+/** `zone`: the company's time zone from `useI18n()` (spec 102); UTC by default, never the device's. */
+export function formatDate(locale: string, value: string | null | undefined, withTime = false, zone = 'UTC'): string {
   if (!value) return '—';
-  const date = /^\d{4}-\d{2}-\d{2}$/u.test(value) ? new Date(`${value}T12:00:00Z`) : new Date(value);
+  const day = /^\d{4}-\d{2}-\d{2}$/u.test(value);
+  const date = day ? new Date(`${value}T12:00:00Z`) : new Date(value);
   return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', {
-    day: '2-digit', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: day ? 'UTC' : zone, ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
   }).format(date);
 }
 
@@ -63,8 +65,8 @@ export function Money({ minor, currency }: { minor: number | null | undefined; c
 }
 
 export function DateText({ value, time }: { value: string | null | undefined; time?: boolean }) {
-  const { locale } = useI18n();
-  return <span className="nowrap">{formatDate(locale, value, time)}</span>;
+  const { locale, zone } = useI18n();
+  return <span className="nowrap">{formatDate(locale, value, time, zone)}</span>;
 }
 
 export function Badge({ tone, children }: { tone?: string; children: ReactNode }) {

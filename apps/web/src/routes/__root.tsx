@@ -57,7 +57,7 @@ function Shell({ children }: { children: ReactNode }) {
         ) : null}
       </head>
       <body>
-        <I18nProvider locale={locale}>
+        <I18nProvider locale={locale} zone={data?.viewer?.company?.timeZone ?? 'UTC'}>
           <ToastProvider>
             <PhotoViewerProvider>
               {demo ? <DemoBar role={demoRole} expiresAt={demo.demo?.expiresAt ?? null} /> : null}

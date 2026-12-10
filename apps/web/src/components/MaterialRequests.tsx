@@ -15,7 +15,7 @@ export function MaterialRequests({ projectId, canHandle, showSite = false }: { p
   const [note, setNote] = useState('');
   const load = () => getMaterialRequests({ data: { projectId, open: showSite } }).then(setRows);
   useEffect(() => { void load(); }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
+  const day = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const move = async (id: string, status: 'ordered' | 'delivered' | 'cancelled', officeNote: string | null = null) => {
     try { await updateMaterialRequest({ data: { id, status, officeNote } }); toast({ text: t(`material.done.${status}`) }); setCancelling(null); setNote(''); await load(); }
     catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }

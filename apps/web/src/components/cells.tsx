@@ -74,7 +74,7 @@ export function PaidCell({ net, balance, currency }: { net: number; balance: num
 /** A due date and how far it is: late in red, close in amber, paid in green. */
 export function DueCell({ due, overdueDays, settled }: { due: string; overdueDays: number; settled?: boolean }) {
   const { t } = useI18n();
-  const days = Math.round((new Date(`${due}T12:00:00`).getTime() - Date.now()) / 86_400_000);
+  const days = Math.round((new Date(`${due}T12:00:00Z`).getTime() - Date.now()) / 86_400_000);
   const chip = settled ? ['ok', t('cells.settled')] : overdueDays > 0 ? [overdueDays > 60 ? 'bad' : 'warn', `+${overdueDays} j`] : days <= 7 ? ['warn', t('cells.inDays', { n: Math.max(0, days) })] : ['info', t('cells.inDays', { n: days })];
   return <span className="cell-due"><span className="num"><DateText value={due} /></span><span className={`badge ${chip[0]}`}>{chip[1]}</span></span>;
 }

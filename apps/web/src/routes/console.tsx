@@ -74,7 +74,7 @@ function Console() {
 }
 
 function Overview({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   return (
     <div className="stack">
       <div className="grid">
@@ -89,7 +89,7 @@ function Overview({ data }: { data: Data }) {
         <Panel title={t('platform.quiet')} sub={t('platform.quietSub')}>
           {data.revenue.quiet.map((company) => (
             <div key={company.orgId} className="alert-row"><span className="grow"><b>{company.name}</b></span>
-              <span className="muted small">{company.lastReport ? t('platform.lastReport', { date: new Intl.DateTimeFormat(locale).format(new Date(company.lastReport)) }) : t('platform.noReport')}</span></div>
+              <span className="muted small">{company.lastReport ? t('platform.lastReport', { date: new Intl.DateTimeFormat(locale, { timeZone: zone }).format(new Date(company.lastReport)) }) : t('platform.noReport')}</span></div>
           ))}
         </Panel>
       ) : null}
@@ -106,7 +106,7 @@ function Revenue({ data }: { data: Data }) {
   return (
     <Panel title={t('platform.revenue')} sub={t('founder.revenueSub')} actions={currencies.length > 1 ? (
       <select value={currency} onChange={(event) => setCurrency(event.target.value)} style={{ width: 'auto' }} aria-label={t('prices.currency')}>{currencies.map((code) => <option key={code}>{code}</option>)}</select>) : null}>
-      <BarChart categories={months.map((month) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short' }).format(new Date(`${month}-15T12:00:00`)))}
+      <BarChart categories={months.map((month) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`)))}
         series={[{ values: months.map((month) => data.money.months.find((row) => row.month === month && row.currency === currency)?.amountMinor ?? 0), color: 'var(--brand)' }]} locale={locale} label={t('platform.revenue')} />
       {!data.money.months.length ? <p className="small muted" style={{ margin: 0 }}>{t('founder.noRevenue')}</p> : null}
     </Panel>
@@ -146,7 +146,7 @@ function Companies({ data }: { data: Data }) {
 }
 
 function CompanyDrawer({ orgId, plans, onClose }: { orgId: string; plans: Data['plans']; onClose: () => void }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const router = useRouter();
   const [company, setCompany] = useState<Awaited<ReturnType<typeof getConsoleCompany>> | null>(null);
@@ -157,7 +157,7 @@ function CompanyDrawer({ orgId, plans, onClose }: { orgId: string; plans: Data['
   const act = async (work: () => Promise<unknown>) => {
     try { await work(); toast({ text: t('console2.done') }); await load(); await router.invalidate(); } catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
   };
-  const when = (value: unknown) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(String(value))) : '—');
+  const when = (value: unknown) => (value ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(String(value))) : '—');
   return (
     <Drawer open onClose={onClose} wide title={company ? String(company.name) : t('ui.loading')}>
       {company ? (
@@ -214,10 +214,10 @@ function CompanyDrawer({ orgId, plans, onClose }: { orgId: string; plans: Data['
 
 /** Spec 045: prospects who asked to be called back from the site. */
 function Leads({ data }: { data: Data }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const router = useRouter();
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value));
   const handle = async (id: string) => {
     try { await markContactHandled({ data: { id } }); await router.invalidate(); }
     catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
@@ -347,12 +347,12 @@ function LicenceLifecycle({ value }: { value: { warnDays: number; graceDays: num
 }
 
 function Licenses({ data }: { data: Data }) {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const toast = useToast();
   const router = useRouter();
   const empty = { productId: '', planCode: data.plans[0]?.code ?? '', months: 1, label: '', buyUrl: '', description: '', descriptionEn: '', highlight: false, position: 0 };
   const [form, setForm] = useState(empty);
-  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value));
+  const when = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(value));
   const save = async (product = form) => {
     try { await saveLicenseProduct({ data: { ...product, description: product.description || null, descriptionEn: product.descriptionEn || null, active: true } }); toast({ text: t('console2.done') }); setForm(empty); await router.invalidate(); }
     catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
@@ -419,12 +419,12 @@ function Licenses({ data }: { data: Data }) {
 }
 
 function Journal({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   return (
     <Panel title={t('console2.journal')} flush>
       {data.journal.length ? (
         <div className="table-wrap"><table><tbody>{(data.journal as { at: string; command: string; companyName: string | null; adminEmail: string | null; detail: unknown }[]).map((row, index) => (
-          <tr key={index}><td className="muted small nowrap">{new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.at))}</td>
+          <tr key={index}><td className="muted small nowrap">{new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: zone }).format(new Date(row.at))}</td>
             <td><code className="small">{row.command}</code></td><td>{row.companyName ?? ''}</td><td className="muted small">{row.adminEmail ?? ''}</td>
             <td className="faint xsmall trunc" style={{ maxWidth: 320 }}>{row.detail ? JSON.stringify(row.detail) : ''}</td></tr>
         ))}</tbody></table></div>
@@ -438,7 +438,7 @@ function Health({ data }: { data: Data }) {
   const { t, locale } = useI18n();
   const h = data.health;
   const pct = (value: number | null) => (value === null ? '—' : `${value} %`);
-  const weeks = h.weeks.map((week) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${week.week}T12:00:00`)));
+  const weeks = h.weeks.map((week) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${week.week}T12:00:00Z`)));
   const last = h.weeks.at(-1);
   return (
     <div className="stack">

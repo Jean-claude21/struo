@@ -191,7 +191,7 @@ function SpaceView({ data }: { data: Space }) {
 function HomeTab({ data, money, date, onTab, onSign }: {
   data: Space; money: (minor: number) => string; date: (value: string | null) => string; onTab: (tab: Tab) => void; onSign: (milestone: Space['view']['milestones'][number]) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { token } = Route.useParams();
   const router = useRouter();
   const openViewer = usePhotoViewer();
@@ -266,7 +266,7 @@ function HomeTab({ data, money, date, onTab, onSign }: {
           {view.photos.slice(0, 12).map((photo, index) => (
             <button key={photo.id} type="button" className={`story ${index > 2 ? 'seen' : ''}`} onClick={() => openViewer(view.photos.map((item) => ({ url: photoUrl(item.id), title: item.phase ?? item.note ?? null, detail: date(item.takenAt.slice(0, 10)) })), index)}>
               <span className="ring-img"><img src={photoUrl(photo.id)} alt="" loading="lazy" /></span>
-              {new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(new Date(photo.takenAt))}
+              {new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', timeZone: zone }).format(new Date(photo.takenAt))}
             </button>
           ))}
         </div>
@@ -303,12 +303,12 @@ function Phases({ view, date }: { view: Space['view']; date: (value: string | nu
 }
 
 function ReportsTab({ data, date, onAsk }: { data: Space; date: (value: string | null) => string; onAsk: ((text: string) => void) | null }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { token } = Route.useParams();
   const openViewer = usePhotoViewer();
   const [report, setReport] = useState<Space['reports'][number] | null>(null);
   const photoUrl = (id: string) => `/api/portal/${token}/file/${id}`;
-  const photoTime = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' }).format(new Date(value));
+  const photoTime = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeZone: zone }).format(new Date(value));
   const byPhase = new Map<string, Space['view']['photos']>();
   for (const photo of data.view.photos) {
     const key = photo.phase ?? t('clientApp.otherPhotos');

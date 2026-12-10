@@ -14,9 +14,9 @@ export const Route = createFileRoute('/print/journal')({
 });
 
 export function DayJournal({ data, print }: { data: Awaited<ReturnType<typeof getSiteDay>>; print?: boolean }) {
-  const { t, locale } = useI18n();
-  const time = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-  const long = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'full' }).format(new Date(`${data.day}T12:00:00`));
+  const { t, locale, zone } = useI18n();
+  const time = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(value));
+  const long = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${data.day}T12:00:00Z`));
   const empty = !data.reports.length && !data.presences.length && !data.deliveries.length && !data.incidents.length && !data.checklists.length;
   return (
     <div className={print ? 'print-page stack' : 'stack'}>

@@ -36,7 +36,7 @@ function rangeOf(search: Search): { from: string; to: string } {
 
 function Indicators() {
   const { t, locale } = useI18n();
-  const longDate = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
+  const longDate = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: '/app/indicators' });
@@ -49,7 +49,7 @@ function Indicators() {
   const decimal = (value: number) => new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: value % 1 ? 1 : 0 }).format(value);
   const tip = (key: string) => <span title={t(`kpi.def.${key}` as MessageKey)} style={{ cursor: 'help' }}><Info size={12} /></span>;
   const label = (key: string) => <span className="row tight nowrap">{t(`kpi.${key}` as MessageKey)}{tip(key)}</span>;
-  const months = k.trend.map((row) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short' }).format(new Date(`${row.month}-15T12:00:00`)));
+  const months = k.trend.map((row) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(`${row.month}-15T12:00:00Z`)));
   const preset = search.from ? 'custom' : search.preset ?? '30d';
   return (
     <div className="stack loose">

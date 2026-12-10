@@ -369,7 +369,7 @@ export function useRelative() {
   const { t } = useI18n();
   return (value: string | Date | null | undefined) => {
     if (!value) return '—';
-    const date = typeof value === 'string' ? new Date(/^\d{4}-\d{2}-\d{2}$/u.test(value) ? `${value}T12:00:00` : value) : value;
+    const date = typeof value === 'string' ? new Date(/^\d{4}-\d{2}-\d{2}$/u.test(value) ? `${value}T12:00:00Z` : value) : value;
     const minutes = Math.round((Date.now() - date.getTime()) / 60000);
     if (minutes < 1) return t('ui.justNow');
     if (minutes < 60) return t('ui.minutesAgo', { n: minutes });
@@ -381,9 +381,11 @@ export function useRelative() {
 /** Days between today and an ISO date (negative when past). */
 export const daysUntil = (iso: string | null | undefined) => {
   if (!iso) return null;
-  const today = new Date(); today.setHours(12, 0, 0, 0);
-  const target = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Math.round((target.getTime() - today.getTime()) / 86400000);
+  // UTC on both sides, so the server and the browser count the same days (React #418).
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12);
+  const target = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  return Math.round((target.getTime() - today) / 86400000);
 };
 
 // ---------------------------------------------------------------- context menu

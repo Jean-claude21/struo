@@ -49,7 +49,7 @@ export function FileExplorer({ items, kindLabels, sites, onUpload, uploadLabel, 
   /** Files dropped on the explorer. */
   onDropFiles?: (files: File[]) => Promise<void> | void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const toast = useToast();
   const [menu, setMenu] = useState<{ item: FileItem; at: MenuAt } | null>(null);
   // Spec 047: a photo opens in the viewer, with the other photos of the list to browse.
@@ -70,7 +70,7 @@ export function FileExplorer({ items, kindLabels, sites, onUpload, uploadLabel, 
   const setPreview = (item: FileItem | null) => {
     if (item?.kind === 'photo' && item.url) {
       const photos = shownPhotos.current.length ? shownPhotos.current : [item];
-      viewer(photos.map((photo) => ({ url: photo.url!, title: [photo.site?.code, photo.origin].filter(Boolean).join(' · ') || photo.name, detail: [photo.author, new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(photo.date))].filter(Boolean).join(' · ') })), Math.max(0, photos.findIndex((photo) => photo.id === item.id)));
+      viewer(photos.map((photo) => ({ url: photo.url!, title: [photo.site?.code, photo.origin].filter(Boolean).join(' · ') || photo.name, detail: [photo.author, new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(photo.date))].filter(Boolean).join(' · ') })), Math.max(0, photos.findIndex((photo) => photo.id === item.id)));
       return;
     }
     setPreviewRaw(item);
@@ -92,7 +92,7 @@ export function FileExplorer({ items, kindLabels, sites, onUpload, uploadLabel, 
     for (const item of items) map[item.kind] = (map[item.kind] ?? 0) + 1;
     return map;
   }, [items]);
-  const dateText = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
+  const dateText = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: zone }).format(new Date(value));
   const kinds = (Object.keys(KIND_META) as FileKind[]).filter((key) => counts[key]);
 
 
@@ -117,14 +117,14 @@ export function FileExplorer({ items, kindLabels, sites, onUpload, uploadLabel, 
   const days = useMemo(() => {
     const groups = new Map<string, FileItem[]>();
     for (const item of [...shown].sort((a, b) => b.date.localeCompare(a.date))) {
-      const date = new Date(item.date);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      // The company's day (en-CA gives YYYY-MM-DD), the same on the server and in the browser.
+      const key = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(item.date));
       groups.set(key, [...(groups.get(key) ?? []), item]);
     }
     return [...groups.entries()].map(([key, items]) => ({ key, items }));
-  }, [shown]);
+  }, [shown, zone]);
   const dayLabel = (key: string) => {
-    const label = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${key}T12:00:00`));
+    const label = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
   const dropProps = onDropFiles ? {

@@ -372,7 +372,7 @@ function IntegrationsTab({ data }: { data: Data }) {
 }
 
 function SubscriptionTab({ data }: { data: Data }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const { plan, users, projects, paidUntil, paymentDue } = data.subscription;
   const { run, error, busy } = useAction();
   const payable = data.plans.filter((candidate) => candidate.priceMinor > 0);
@@ -380,7 +380,7 @@ function SubscriptionTab({ data }: { data: Data }) {
   const [months, setMonths] = useState(1);
   const chosen = payable.find((candidate) => candidate.code === planCode);
   const manage = data.role === 'owner' || data.role === 'admin';
-  const date = (value: string) => new Intl.DateTimeFormat(locale).format(new Date(value));
+  const date = (value: string) => new Intl.DateTimeFormat(locale, { timeZone: zone }).format(new Date(value));
   return (
     <div className="stack">
       <section className="card stack">
@@ -583,7 +583,7 @@ function JournalTab({ data }: { data: Data }) {
 
 /** Pay with a licence bought on the store, then paste its key here (spec 038). */
 function LicenseSection() {
-  const { t, locale, errorText } = useI18n();
+  const { t, locale, errorText, zone } = useI18n();
   const [offer, setOffer] = useState<Awaited<ReturnType<typeof getLicenseOffer>> | null>(null);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -607,7 +607,7 @@ function LicenseSection() {
     return () => window.clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting]);
-  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long' }).format(new Date(value));
+  const date = (value: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long', timeZone: zone }).format(new Date(value));
   return (
     <section className="card stack" id="licence">
       <h2>{t('lic.title')}</h2>
