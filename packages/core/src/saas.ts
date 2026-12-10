@@ -264,3 +264,24 @@ export async function productHealth(owner: Db) {
     conversion: { paidPct: pct(n.paying, n.companies), paying: n.paying, companies: n.companies },
   };
 }
+
+/**
+ * Spec 098: the first day of a company. The four steps that make the free plan worth it, read from
+ * what exists (never ticked by hand): a site, a site lead invited, a first field report, a client
+ * space link sent.
+ */
+export interface FirstSteps { site: boolean; lead: boolean; report: boolean; client: boolean }
+
+export async function firstSteps(db: Db, actor: Actor): Promise<FirstSteps> {
+  return asActor(db, actor, async (tx) => {
+    const { rows } = await tx.query<FirstSteps>(
+      `select exists (select 1 from project where org_id = $1) as site,
+              exists (select 1 from member where "organizationId" = $1 and role = 'site_lead')
+                or exists (select 1 from invitation where "organizationId" = $1 and role = 'site_lead' and status = 'pending') as lead,
+              exists (select 1 from site_report where org_id = $1) as report,
+              exists (select 1 from portal_link where org_id = $1) as client`,
+      [actor.orgId],
+    );
+    return rows[0]!;
+  });
+}

@@ -74,6 +74,7 @@ real external account · ⏳ next.
 | 090 | `090-finitions` | Finishing v2: site overview, client space, field app, indicators with the period before, phone cards, quieter map, one title voice | 🟡 for review | `specs/090-finitions/spec.md` |
 | 096 | `096-installer-partout` | Install Struo offered to every role (office, field app, client portal), iPhone instructions | 🟡 for review | `specs/096-installer-partout/spec.md`, installability captures |
 | 097 | `097-formule-gratuite` | The 14-day trial gives way to a free plan with no end: 2 sites in progress, 5 people, every feature | 🟡 for review | `licence.test.ts`, `security.test.ts` |
+| 098 | `098-premiers-pas` | « Pour bien démarrer » on Today: first site, site lead invited, first report, client link — read from the data | 🟡 for review | `security.test.ts`, captures |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.

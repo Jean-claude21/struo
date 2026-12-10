@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createProject, getProject, listProjects, listClients, createClient, DomainError, resolveActor, createInvoice,
+  firstSteps,
 } from '../src/index.ts';
 import { addMember, createTestCompany, setupDatabase, type TestDb } from './helpers.ts';
 
@@ -84,6 +85,13 @@ describe('company isolation (constitution III)', () => {
 });
 
 describe('plans and limits', () => {
+  it('reads the first steps from what exists (spec 098)', async () => {
+    const owner = await createTestCompany(db, 'Company Start');
+    expect(await firstSteps(db.app, owner)).toEqual({ site: false, lead: false, report: false, client: false });
+    await createProject(db.app, owner, { name: 'First site' });
+    await addMember(db, owner.orgId, 'site_lead');
+    expect(await firstSteps(db.app, owner)).toMatchObject({ site: true, lead: true, report: false, client: false });
+  });
   it('a free company is limited to its plan: 2 sites in progress (spec 097)', async () => {
     const owner = await createTestCompany(db, 'Company E');
     for (let i = 0; i < 2; i += 1) await createProject(db.app, owner, { name: `Project ${i}` });

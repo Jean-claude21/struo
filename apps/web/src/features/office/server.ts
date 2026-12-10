@@ -62,12 +62,14 @@ export const getDashboard = createServerFn({ method: 'GET' }).handler(() =>
     // Spec 053: where the cash goes, for the roles that see the company's money.
     const cash = core.can(actor.role, 'cash.read') ? await core.cashForecast(db, actor).catch(() => null) : null;
     const me = members.find((member) => member.userId === actor.userId);
+    // Spec 098: the first day's list, for the people who set the company up.
+    const steps = actor.role === 'owner' || actor.role === 'admin' ? await core.firstSteps(db, actor) : null;
     // Spec 047: who is on the sites today.
     const crew = await core.crewToday(db, actor, new Date().toISOString().slice(0, 10));
     const weather = await Promise.all(insights.sites.filter((site) => site.status === 'active' && site.latitude !== null && site.longitude !== null)
       .map(async (site) => ({ projectId: site.id, code: site.code, location: site.location, days: await forecast(site.latitude!, site.longitude!) })));
     return {
-      role: actor.role, name: me?.name ?? '', settings, finance, operations, alerts, projects, activity, subscription,
+      role: actor.role, name: me?.name ?? '', steps, settings, finance, operations, alerts, projects, activity, subscription,
       insights: canFinance ? insights : { ...insights, cash: [], risk: [] }, aging, payments, weather, rainLimit: RAIN_LIMIT, crew, claims, cash: cash ? { d30: cash.at.d30, lowest: cash.lowest, currency: cash.currency, estimated: cash.start.estimated, weeks: cash.weeks.map((week) => week.balanceMinor) } : null,
     };
   }),
