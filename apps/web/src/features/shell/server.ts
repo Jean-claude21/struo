@@ -23,7 +23,7 @@ export const getShell = createServerFn({ method: 'GET' }).handler(async () => {
   };
   // Spec 055: the platform's announcement of the moment, for signed-in members.
   const announcement = viewer ? await currentAnnouncement(runtime().db).catch(() => null) : null;
-  // Spec 060: where the company stands with its trial or licence (bar shown before and after the end).
+  // Spec 060: where the company stands with its licence (bar shown before and after the end).
   const access = viewer?.company ? await companyAccess(runtime().owner, viewer.company.id).catch(() => null) : null;
   return { locale, viewer, monitoring, announcement, access };
 });

@@ -84,9 +84,9 @@ describe('company isolation (constitution III)', () => {
 });
 
 describe('plans and limits', () => {
-  it('a trial company is limited to its plan', async () => {
+  it('a free company is limited to its plan: 2 sites in progress (spec 097)', async () => {
     const owner = await createTestCompany(db, 'Company E');
-    for (let i = 0; i < 3; i += 1) await createProject(db.app, owner, { name: `Project ${i}` });
+    for (let i = 0; i < 2; i += 1) await createProject(db.app, owner, { name: `Project ${i}` });
     await expect(createProject(db.app, owner, { name: 'One too many' })).rejects.toMatchObject({ code: 'limit_projects' });
   });
 });

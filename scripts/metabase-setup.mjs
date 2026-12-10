@@ -52,8 +52,8 @@ if (!struo) {
 // 3. The first dashboard: the questions the founder asks every week.
 const Q = [
   ['Entreprises créées par semaine', 'line', `select date_trunc('week', created_at)::date as semaine, count(*) as entreprises from analytics.companies where not internal group by 1 order by 1`],
-  ['Où en sont les entreprises', 'pie', `select case when suspended then 'Suspendue' when paying then 'Payante' when on_trial and trial_ends_at > now() then 'En essai' when on_trial then 'Essai terminé' else 'Licence terminée' end as statut, count(*) as entreprises from analytics.companies where not internal group by 1`],
-  ['Conversion essai → payant', 'scalar', `select round(100.0 * count(*) filter (where paying) / nullif(count(*), 0), 1) as "% payantes" from analytics.companies where not internal`],
+  ['Où en sont les entreprises', 'pie', `select case when suspended then 'Suspendue' when paying then 'Payante' when on_free then 'Formule gratuite' else 'Licence terminée' end as statut, count(*) as entreprises from analytics.companies where not internal group by 1`],
+  ['Part des entreprises payantes', 'scalar', `select round(100.0 * count(*) filter (where paying) / nullif(count(*), 0), 1) as "% payantes" from analytics.companies where not internal`],
   ['Licences vendues par mois', 'bar', `select date_trunc('month', l.redeemed_at)::date as mois, l.plan_code as formule, count(*) as licences from analytics.licences l join analytics.companies c using (org_id) where not c.internal group by 1, 2 order by 1`],
   ['Rapports de terrain par semaine', 'line', `select date_trunc('week', r.created_at)::date as semaine, count(*) as rapports, count(*) filter (where r.status = 'validated') as valides from analytics.field_reports r join analytics.companies c using (org_id) where not c.internal group by 1 order by 1`],
   ['Entreprises actives (rapport sur 30 jours)', 'scalar', `select count(distinct r.org_id) as actives from analytics.field_reports r join analytics.companies c using (org_id) where not c.internal and r.created_at > now() - interval '30 days'`],

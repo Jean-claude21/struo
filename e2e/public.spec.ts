@@ -1,4 +1,4 @@
-// The visitor: landing, estimate in their currency, demo, trial, call-back form, legal pages.
+// The visitor: landing, estimate in their currency, demo, sign-up, call-back form, legal pages.
 import { expect, test } from '@playwright/test';
 import { fitsWidth, isMobile, shot } from './helpers.ts';
 

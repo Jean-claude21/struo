@@ -7,7 +7,7 @@ import { DomainError, notFound } from './errors.ts';
 /**
  * The platform operator's side (spec 038), on the platform's own connection (`owner`, it crosses
  * companies): licence products of the store mapped to plans, the companies with their detail,
- * suspension, trial extension, and the operator's own journal. A company redeems a licence key it
+ * suspension, and the operator's own journal. A company redeems a licence key it
  * bought; the caller has verified the key with the store first.
  */
 
@@ -137,7 +137,7 @@ export async function myRedemptions(db: Db, actor: Actor) {
 
 export async function platformCompany(owner: Db, orgId: string) {
   const head = (await owner.query(
-    `select o.id as "orgId", o.name, o."createdAt" as "createdAt", s.plan_code as "planCode", s.trial_ends_at as "trialEndsAt", s.paid_until as "paidUntil",
+    `select o.id as "orgId", o.name, o."createdAt" as "createdAt", s.plan_code as "planCode", s.paid_until as "paidUntil",
             s.suspended_at as "suspendedAt", s.suspended_reason as "suspendedReason", s.country_code as "countryCode", s.currency_code as "currencyCode",
             s.is_internal as "isInternal", s.is_demo as "isDemo"
        from organization o join org_settings s on s.org_id = o.id where o.id = $1`, [orgId])).rows[0];
@@ -169,13 +169,6 @@ export async function setCompanySuspended(owner: Db, adminId: string, orgId: str
     [orgId, suspended, reason ?? null]);
   if (!rowCount) throw notFound();
   await platformJournal(owner, adminId, suspended ? 'company.suspend' : 'company.reactivate', orgId, { reason });
-}
-
-export async function extendTrial(owner: Db, adminId: string, orgId: string, days: number): Promise<void> {
-  const value = parse(z.number().int().min(1).max(180), days);
-  const { rowCount } = await owner.query(`update org_settings set trial_ends_at = greatest(trial_ends_at, now()) + make_interval(days => $2) where org_id = $1`, [orgId, value]);
-  if (!rowCount) throw notFound();
-  await platformJournal(owner, adminId, 'trial.extend', orgId, { days: value });
 }
 
 export async function extendPaidPeriod(owner: Db, adminId: string, orgId: string, months: number): Promise<void> {
@@ -298,23 +291,6 @@ export async function companyForBuyer(owner: Db, email: string): Promise<{ orgId
       where lower(u.email) = lower($1) and m.role in ('owner', 'admin') and not s.is_demo
       order by o."createdAt" desc limit 1`, [email]);
   return rows[0] ?? null;
-}
-
-// ---------------------------------------------------------------- free trial (spec 072)
-
-export interface TrialSettings { days: number; public: boolean }
-
-export async function trialSettings(q: Pick<Db, 'query'>): Promise<TrialSettings> {
-  const { rows } = await q.query<TrialSettings>('select trial_days as days, trial_public as public from platform_settings');
-  return rows[0] ?? { days: 14, public: true };
-}
-
-/** The founder sets how long a new company's trial lasts and whether the public site offers it. */
-export async function setTrialSettings(owner: Db, adminId: string, input: TrialSettings): Promise<TrialSettings> {
-  const value = parse(z.object({ days: z.number().int().min(1).max(90), public: z.boolean() }), input);
-  await owner.query('update platform_settings set trial_days = $1, trial_public = $2, updated_at = now(), updated_by = $3', [value.days, value.public, adminId]);
-  await platformJournal(owner, adminId, 'trial.settings', 'platform', value);
-  return value;
 }
 
 // ---------------------------------------------------------------- demo limit (spec 072)

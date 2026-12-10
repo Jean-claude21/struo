@@ -76,7 +76,7 @@ export const en: Catalog = {
     license_expired: "This licence expired.",
     license_already_used: "This licence was already used.",
     license_unknown_product: "This licence matches no Struo plan.",
-    licence_locked: "Your trial or licence has ended: the space is read-only. Renew your licence in Settings to carry on.",
+    licence_locked: "Your licence has ended: the space is read-only. Renew your licence in Settings to carry on.",
     license_store_off: "Paying with a licence is not open yet.",
     license_store_unreachable: "The licence store does not answer: try again in a moment.",
     company_suspended: "This company is suspended. Contact the Struo team.",
@@ -183,7 +183,6 @@ export const en: Catalog = {
   landing: {
     heroTitle: 'Run every site, even without network.',
     heroSub: 'Follow the site reports, progress and invoices of your construction company, even without network. Demo without an account.',
-    trial: 'Free 14-day trial',
     signIn: 'Sign in',
     badgeOffline: 'Works offline',
     badgeMobileMoney: 'Mobile Money payments',
@@ -234,8 +233,6 @@ export const en: Catalog = {
     openIncidents: 'Unresolved incidents',
     projectsHealth: 'Projects health',
     activity: 'Recent activity',
-    trialEnds: 'Free trial until {date}.',
-    trialExpired: 'Your trial has ended. Choose a plan in Settings.',
   },
   alerts: {
     invoice_overdue: 'Invoice {number} ({project}): {amount} unpaid for {days} d',

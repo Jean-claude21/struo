@@ -18,6 +18,6 @@ export const LEGAL_SLUGS: Record<LegalKey, string> = {
 };
 
 /** The date shown on every page; change it with the content. */
-export const LEGAL_UPDATED = '2026-11-22';
+export const LEGAL_UPDATED = '2026-12-10';
 
 export const LEGAL_MAIL = 'contact@kete.digital';

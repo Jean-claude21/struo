@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  extendTrial, licenseAlreadyUsed, licenseProductFor, listAllRedemptions, platformCompany, redeemLicense, resolveActor, saveLicenseProduct, setCompanySuspended,
+  licenseAlreadyUsed, licenseProductFor, listAllRedemptions, platformCompany, redeemLicense, resolveActor, saveLicenseProduct, setCompanySuspended,
   getSubscription, type Actor,
 } from '../src/index.ts';
 import { addMember, createTestCompany, setupDatabase, type TestDb } from './helpers.ts';
@@ -37,14 +37,13 @@ describe('the platform: licences and companies (spec 038)', () => {
     await expect(redeemLicense(db.owner, accountant, { key: 'GHI-789', maskedKey: 'x', productId: 'prd_pro12', customerEmail: null })).rejects.toMatchObject({ status: 403 });
   });
 
-  it('suspends a company (nobody can use it) and reactivates it; extends a trial', async () => {
+  it('suspends a company (nobody can use it) and reactivates it', async () => {
     await setCompanySuspended(db.owner, owner.userId, owner.orgId, true, 'Impayé');
     await expect(resolveActor(db.app, owner.userId, owner.orgId, 'web')).rejects.toMatchObject({ code: 'company_suspended' });
     await setCompanySuspended(db.owner, owner.userId, owner.orgId, false);
     expect(await resolveActor(db.app, owner.userId, owner.orgId, 'web')).toMatchObject({ role: 'owner' });
-    await extendTrial(db.owner, owner.userId, owner.orgId, 30);
     const detail = await platformCompany(db.owner, owner.orgId);
     expect(detail.redemptions.length).toBe(2);
-    expect(detail.journal.map((row: { command: string }) => row.command)).toEqual(expect.arrayContaining(['company.suspend', 'company.reactivate', 'trial.extend']));
+    expect(detail.journal.map((row: { command: string }) => row.command)).toEqual(expect.arrayContaining(['company.suspend', 'company.reactivate']));
   });
 });

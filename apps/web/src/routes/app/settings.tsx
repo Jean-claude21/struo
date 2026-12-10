@@ -373,7 +373,7 @@ function IntegrationsTab({ data }: { data: Data }) {
 
 function SubscriptionTab({ data }: { data: Data }) {
   const { t, locale } = useI18n();
-  const { plan, users, projects, trialEndsAt, paidUntil, paymentDue } = data.subscription;
+  const { plan, users, projects, paidUntil, paymentDue } = data.subscription;
   const { run, error, busy } = useAction();
   const payable = data.plans.filter((candidate) => candidate.priceMinor > 0);
   const [planCode, setPlanCode] = useState(payable.find((candidate) => candidate.code === plan.code)?.code ?? payable[0]?.code ?? '');
@@ -392,7 +392,7 @@ function SubscriptionTab({ data }: { data: Data }) {
           {plan.maxUsers ? t('landing.users', { n: plan.maxUsers }) : t('landing.usersUnlimited')} ·{' '}
           {plan.maxProjects ? t('landing.projects', { n: plan.maxProjects }) : t('landing.projectsUnlimited')}
         </p>
-        {plan.code === 'trial' ? <p>{t('dashboard.trialEnds', { date: date(trialEndsAt) })}</p> : null}
+        {plan.code === 'free' ? <p>{t('free.noEnd')}</p> : null}
         {paidUntil ? <p>{t('settings.paidUntil', { date: date(paidUntil) })}</p> : null}
         {paymentDue ? <p className="error">{t('settings.paymentDue')}</p> : null}
       </section>

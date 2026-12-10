@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  accessStage, companyAccess, companyForBuyer, createCompany, founderTodo, platformOverview, productHealth, setCompanyInternal, demoPerDay, resetDemoLimits, setDemoPerDay, setTrialSettings, trialSettings, createContactRequest, listStorePulses, recordStorePulse, settleStorePulse, publicPrices, setPublicPrices, createProject, licenceNotice, licenceNoticeTargets, licenceSettings, listProjects, markNoticeOnce, resolveActor,
+  accessStage, companyAccess, companyForBuyer, createCompany, founderTodo, platformOverview, productHealth, setCompanyInternal, demoPerDay, resetDemoLimits, setDemoPerDay, createContactRequest, listStorePulses, recordStorePulse, settleStorePulse, publicPrices, setPublicPrices, createProject, licenceNotice, licenceNoticeTargets, licenceSettings, listProjects, markNoticeOnce, resolveActor,
   setLicenceSettings, type Actor,
 } from '../src/index.ts';
 import { createTestCompany, createUser, setupDatabase, type TestDb } from './helpers.ts';
@@ -30,7 +30,7 @@ describe('the end of a licence (spec 060)', () => {
     // No period (demo, plan set by the platform): never locked.
     expect(accessStage(null, null, settings, now).stage).toBe('active');
     // No grace at all: read-only the day after.
-    expect(accessStage('trial', at(-0.5), { warnDays: 3, graceDays: 0 }, now).stage).toBe('locked');
+    expect(accessStage('paid', at(-0.5), { warnDays: 3, graceDays: 0 }, now).stage).toBe('locked');
   });
 
   it('warns at the start of the window, then at 7, 3 and 1 days, then once ended and once read-only', () => {
@@ -114,15 +114,13 @@ describe('store Pulses (spec 069)', () => {
   });
 });
 
-describe('the free trial belongs to the founder (spec 072)', () => {
-  it('new companies get the trial length set in the console', async () => {
-    await setTrialSettings(db.owner, admin, { days: 30, public: false });
-    expect(await trialSettings(db.app)).toEqual({ days: 30, public: false });
-    const { orgId } = await createCompany(db.app, company.userId, { name: 'Essai Trente SARL', countryCode: 'TG', currencyCode: 'XOF', vatBps: 1800, retentionBps: 500, locale: 'fr' });
-    const { rows } = await db.owner.query<{ days: number }>(`select round(extract(epoch from (trial_ends_at - now())) / 86400)::int as days from org_settings where org_id = $1`, [orgId]);
-    expect(rows[0]!.days).toBe(30);
-    await setTrialSettings(db.owner, admin, { days: 14, public: true });
-    await expect(setTrialSettings(db.owner, admin, { days: 0, public: true })).rejects.toMatchObject({ code: 'invalid_input' });
+describe('a new company starts on the free plan, with no end (spec 097)', () => {
+  it('is on the free plan (2 sites, 5 people) and never reaches an end', async () => {
+    const { orgId } = await createCompany(db.app, company.userId, { name: 'Gratuit SARL', countryCode: 'FR', currencyCode: 'EUR', vatBps: 2000, retentionBps: 500, locale: 'fr' });
+    const { rows } = await db.owner.query<{ plan: string; users: number; projects: number }>(
+      `select s.plan_code as plan, p.max_users as users, p.max_projects as projects from org_settings s join plan p on p.code = s.plan_code where s.org_id = $1`, [orgId]);
+    expect(rows[0]).toEqual({ plan: 'free', users: 5, projects: 2 });
+    expect(await companyAccess(db.owner, orgId)).toMatchObject({ stage: 'active', kind: null, endsAt: null });
   });
 });
 
@@ -140,7 +138,7 @@ describe('the demo limit belongs to the founder (spec 072)', () => {
 describe('internal companies stay out of the figures (spec 074)', () => {
   it('works normally but leaves the founder figures', async () => {
     const { orgId } = await createCompany(db.app, company.userId, { name: 'Tests Internes SARL', countryCode: 'TG', currencyCode: 'XOF', vatBps: 1800, retentionBps: 500, locale: 'fr' });
-    await db.owner.query(`update org_settings set trial_ends_at = now() + interval '2 days' where org_id = $1`, [orgId]);
+    await db.owner.query(`update org_settings set plan_code = 'pro', paid_until = now() + interval '2 days' where org_id = $1`, [orgId]);
     expect((await founderTodo(db.owner)).some((item) => item.orgId === orgId)).toBe(true);
     await setCompanyInternal(db.owner, admin, orgId, true);
     expect((await founderTodo(db.owner)).some((item) => item.orgId === orgId)).toBe(false);

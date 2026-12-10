@@ -166,7 +166,7 @@ export async function runReports(rt: Runtime, now = new Date()): Promise<number>
 }
 
 /**
- * Spec 060: owners and admins are warned before their trial or licence ends (at the start of the
+ * Spec 060: owners and admins are warned before their licence ends (at the start of the
  * window, then 7, 3 and 1 days before), when it has ended (grace period), and when the space turns
  * read-only. Each message leaves once per period, from 7:00 in the company's time zone.
  */
@@ -183,13 +183,12 @@ export async function runLicenceNotices(rt: Runtime, now = new Date()): Promise<
         if (!notice) continue;
         if (!(await markNoticeOnce(rt.owner, company.orgId, notice.target))) continue;
         const locale = company.locale;
-        const kind = company.access.kind === 'trial' ? 'trial' : 'paid';
         const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long' }).format(new Date(iso)) : '');
         const params = { company: company.orgName, n: company.access.daysLeft ?? 0, end: day(company.access.endsAt), grace: day(company.access.graceEndsAt), url: `${rt.env.APP_BASE_URL}/app/settings` };
         await rt.mailer.send({
           to: company.emails,
-          subject: translate(locale, `licence.mail.${notice.stage}.${kind}Subject`, params),
-          text: [translate(locale, `licence.mail.${notice.stage}.${kind}`, params), '', translate(locale, 'licence.mail.renew', params), '', translate(locale, 'licence.mail.sign')].join('\n'),
+          subject: translate(locale, `licence.mail.${notice.stage}.subject`, params),
+          text: [translate(locale, `licence.mail.${notice.stage}.body`, params), '', translate(locale, 'licence.mail.renew', params), '', translate(locale, 'licence.mail.sign')].join('\n'),
         });
         sent += 1;
       }
