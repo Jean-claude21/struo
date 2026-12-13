@@ -3173,3 +3173,47 @@ th { letter-spacing: 0; }
 .soft.bld details { border-bottom:0; }
 .soft.bld .b-qs details:last-child { border-bottom:1px solid var(--b-line); }
 .soft.bld summary::after { display:none; }
+
+/* ================================================================ spec 105: the landing names the pains
+   (validated mockup maquettes/struo-motion/landing-v2.html) */
+.bld .b-lead-short { display:none; }
+.bld .b-fine a { color:inherit; text-underline-offset:3px; }
+.bld .b-pocket-lead { color:var(--b-soft); margin:18px 0 0; max-width:30em; }
+.soft.bld main > section.b-pains { padding:clamp(110px,16vh,170px) var(--s-margin) clamp(40px,6vh,70px); }
+.bld .b-pain-list { list-style:none; margin:0; padding:0; }
+.bld .b-pain { display:grid; grid-template-columns:1.05fr 1fr .9fr; gap:26px 4vw; align-items:center; padding:34px 0; border-top:1px solid var(--b-line); }
+.bld .b-pain:last-child { border-bottom:1px solid var(--b-line); }
+.bld .b-pain q { quotes:'« ' ' »'; font-size:clamp(22px,2.1vw,32px); font-weight:640; letter-spacing:-.025em; line-height:1.18; }
+.bld .b-ans b { display:block; font-size:18px; font-weight:640; color:var(--b-orange-text); }
+.bld .b-ans span { display:block; color:var(--b-soft); margin-top:6px; }
+.bld .b-pshot { justify-self:end; width:100%; max-width:230px; }
+.bld .b-pshot .b-phone { height:auto; aspect-ratio:auto; width:100%; border-radius:24px 24px 0 0; padding:6px 6px 0; -webkit-mask-image:linear-gradient(#000 70%, transparent); mask-image:linear-gradient(#000 70%, transparent); }
+.bld .b-pshot .b-phone img { height:auto; aspect-ratio:780/860; object-fit:cover; border-radius:19px 19px 0 0; }
+.soft.bld main > section.b-start { padding:clamp(90px,13vh,140px) var(--s-margin) clamp(60px,9vh,100px); }
+.bld .b-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--b-line); }
+.bld .b-steps li { padding:28px 28px 0 0; }
+.bld .b-steps li + li { padding-left:28px; border-left:1px solid var(--b-line); }
+.bld .b-steps i { font-style:normal; display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--s-orange); color:#fff; font-weight:700; font-size:15px; }
+.bld .b-steps b { display:block; margin-top:16px; font-size:21px; font-weight:640; letter-spacing:-.02em; }
+.bld .b-steps span { display:block; margin-top:6px; color:var(--b-soft); }
+.soft.bld main > section.b-demo-band { padding:0 var(--s-margin) clamp(90px,13vh,140px); }
+.bld .b-demo-in { display:grid; grid-template-columns:1fr 1.15fr; gap:5vw; align-items:center; padding:clamp(40px,6vw,70px); border-radius:10px; background:var(--b-plate); }
+.bld .b-demo-in h2 { font-size:clamp(34px,4vw,60px); line-height:1.02; letter-spacing:-.04em; font-weight:640; }
+.bld .b-demo-in p { color:var(--b-ink-2); max-width:32em; margin:20px 0 0; }
+.bld .b-demo-in .b-cta { margin-top:26px; gap:10px 18px; }
+.bld .b-demo-in .b-fine { margin:0; }
+.bld .b-demo-shots { position:relative; }
+.bld .b-demo-shots .b-phone { position:absolute; right:-2%; bottom:-12%; height:auto; width:26%; border-radius:22px; padding:5px; }
+.bld .b-demo-shots .b-phone img { border-radius:17px; }
+@media (max-width:860px) {
+  .bld .b-scrim { background:linear-gradient(180deg, var(--b-plate) 0%, rgba(243,233,221,.95) 56%, rgba(243,233,221,0) 72%); }
+  .bld .b-copy .b-lead-short { display:block; font-size:15px; color:var(--b-ink-2); margin:12px 0 0; }
+  .bld .b-copy .b-fine.b-keep { display:block; font-size:13px; margin-top:8px; }
+  .bld .b-pain { grid-template-columns:1fr; gap:12px; padding:28px 0; }
+  .bld .b-pshot { justify-self:start; max-width:170px; }
+  .bld .b-steps { grid-template-columns:1fr; }
+  .bld .b-steps li, .bld .b-steps li + li { padding:22px 0; border-left:0; border-bottom:1px solid var(--b-line); }
+  .bld .b-demo-in { grid-template-columns:1fr; padding:28px 22px 46px; }
+  .bld .b-demo-shots .b-phone { display:none; }
+}
+.bld .b-pain q:lang(en) { quotes:'“' '”'; }

@@ -81,6 +81,7 @@ real external account · ⏳ next.
 | 102 | `102-pays-langues` | Every country with its currency, the landing in English with its own captures, the demo in euros | 🟡 for review | `specs/102-pays-langues/spec.md` |
 | 103 | `103-launch-hardening` | Capacity (RLS once per query, several server processes), one shared read-only demo, daily backup on Coolify, security headers | 🟡 for review | `specs/103-launch-hardening/spec.md` |
 | 104 | `104-landing-building` | The landing: a building rises from plan to keys while scrolling, the role's real screen lands on it; spec 101's roles and content kept | 🟡 for review | `specs/104-landing-building/spec.md` |
+| 105 | `105-landing-pains` | The landing names the owner's problems (calls, visibility, late payments, clients calling) with the real screen that answers each, getting started in three steps, the demo from the first screen | 🟡 for review | `specs/105-landing-pains/spec.md` |
 | 019 | `019-field-validation` | Field test with 2 site leads and the pilot client's manager; hypothesis: ≥ 3 reports per week per site lead for a month | ⏳ | Product risk n°1 (see vision) |
 
 The status column is updated in the pull request that delivers the feature, with its proof.
