@@ -3,7 +3,9 @@
 // pencil plan to a finished block while they scroll (the Cliff House grammar: pinned stage, ten bars
 // that wipe each state in, split title), and the real screen of their role lands on it. The owner then
 // sees the morning screen, a site from plan to keys, the team's screens, the free plan; the people on
-// site see four gestures and a way to show Struo to their boss. Free plan line read from the plan
+// site see four gestures and a way to show Struo to their boss. Spec 105 (mockup landing-v2.html):
+// the owner's problems named with the screen that answers each, three steps to start, the demo band.
+// Free plan line read from the plan
 // itself; pricing and the call-back form live on /tarifs. Styles under `.bld` (classes b-).
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -38,6 +40,14 @@ const STAGES: { k: MessageKey; t: MessageKey; p: MessageKey; img: (typeof STATES
   { k: 'lp.build.s4k', t: 'lp.build.s4t', p: 'lp.morning.late', img: 'structure' },
   { k: 'lp.build.s5k', t: 'lp.build.s5t', p: 'lp.day.client', img: 'built' },
   { k: 'lp.build.s6k', t: 'lp.build.s6t', p: 'lp.build.s6', img: 'built' },
+];
+
+/** Spec 105: the owner's everyday problems, in their words, each with what Struo does and a real screen. */
+const PAINS: { key: string; shot: string; y: string; alt: MessageKey }[] = [
+  { key: 'p1', shot: 'field-phone', y: '0%', alt: 'lp.crew.fieldAlt' },
+  { key: 'p2', shot: 'today-phone', y: '0%', alt: 'lp.morning.alt' },
+  { key: 'p3', shot: 'relance-phone', y: '0%', alt: 'lp.v2.p3alt' },
+  { key: 'p4', shot: 'portal-phone', y: '0%', alt: 'lp.day.clientAlt' },
 ];
 
 /** The team and the client, each with their real screen (the owner's own screen is shown above). */
@@ -295,20 +305,22 @@ function Landing() {
               {boss ? (
                 <>
                   <p className="b-lead">{t('lp.boss.lead')}</p>
+                  <p className="b-lead-short">{t('lp.boss.leadShort')}</p>
                   <div className="b-cta">
                     <a className="b-btn" href="/signup" data-umami-event="lp-signup-hero">{t('lp.free.create')} {arrow}</a>
-                    <a className="b-sub" href="/demo" data-umami-event="lp-demo-hero">{t('lp.demo')}</a>
+                    <a className="b-sub" href="/demo" data-umami-event="lp-demo-hero">{t('lp.v2.demoNoAccount')}</a>
                   </div>
-                  {free ? <p className="b-fine">{t('lp.trial.free', limits)}.</p> : null}
+                  {free ? <p className="b-fine b-keep">{t('lp.v2.freeLine', limits)} <a href="/tarifs" data-umami-event="lp-prices-hero">{t('lp.v2.pricesLink')}</a></p> : null}
                 </>
               ) : (
                 <>
                   <p className="b-lead">{t('lp.crew.lead')}</p>
+                  <p className="b-lead-short">{t('lp.crew.leadShort')}</p>
                   <div className="b-cta">
                     <a className="b-btn" href="/login" data-umami-event="lp-login-crew">{t('lp.crew.signIn')} {arrow}</a>
-                    <a className="b-sub" href={share} target="_blank" rel="noopener noreferrer" data-umami-event="lp-share-hero">{t('lp.crew.share')}</a>
+                    <a className="b-sub" href="/api/demo/start?role=site_lead" data-umami-event="lp-demo-crew-hero">{t('lp.crew.tryDemo')}</a>
                   </div>
-                  <p className="b-fine">{t('lp.crew.fine')}</p>
+                  <p className="b-fine b-keep">{t('lp.crew.fineBefore')} <a href={share} target="_blank" rel="noopener noreferrer" data-umami-event="lp-share-hero">{t('lp.crew.fineLink')}</a>.</p>
                 </>
               )}
             </div>
@@ -329,6 +341,24 @@ function Landing() {
 
         {boss ? (
           <>
+            <section className="b-pains" aria-labelledby="pains-title">
+              <div className="b-head">
+                <Rv id="pains-title" one={t('lp.v2.painsTitle')} />
+                <p className="b-up">{t('lp.v2.painsLead')}</p>
+              </div>
+              <ol className="b-pain-list">
+                {PAINS.map((pain) => (
+                  <li key={pain.key} className="b-pain b-up">
+                    <q>{t(`lp.v2.${pain.key}q` as MessageKey)}</q>
+                    <div className="b-ans"><b>{t(`lp.v2.${pain.key}t` as MessageKey)}</b><span>{t(`lp.v2.${pain.key}` as MessageKey)}</span></div>
+                    <div className="b-pshot">
+                      <div className="b-phone"><img src={`${SHOT}/${pain.shot}${en}.webp`} width={780} height={1688} alt={t(pain.alt)} loading="lazy" style={{ objectPosition: `50% ${pain.y}` }} /></div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
             <section className="b-morning" aria-labelledby="morning-title">
               <div className="b-head">
                 <Rv id="morning-title" one={t('lp.build.morningTitle1')} two={t('lp.build.morningTitle2')} />
@@ -412,6 +442,7 @@ function Landing() {
               </div>
               <div className="b-pocket-text">
                 <Rv id="pocket-title" one={t('lp.pocket.title1')} two={t('lp.pocket.title2')} />
+                <p className="b-pocket-lead b-up">{t('lp.pocket.lead')}</p>
                 <ul className="b-gestures">
                   <li className="b-up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg><div><b>{t('lp.pocket.g1t')}</b><span>{t('lp.pocket.g1')}</span></div></li>
                   <li className="b-up"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg><div><b>{t('lp.pocket.g2t')}</b><span>{t('lp.pocket.g2')}</span></div></li>
@@ -422,6 +453,39 @@ function Landing() {
             </div>
           </section>
         )}
+
+        <section className="b-start" aria-labelledby="start-title">
+          <div className="b-head">
+            {boss
+              ? <Rv id="start-title" one={t('lp.v2.startTitle1')} two={t('lp.v2.startTitle2')} />
+              : <Rv id="start-title" one={t('lp.v2.crewStartTitle1')} two={t('lp.v2.crewStartTitle2')} />}
+            <p className="b-up">{t(boss ? 'lp.v2.startLead' : 'lp.v2.crewStartLead')}</p>
+          </div>
+          <ol className="b-steps">
+            {(boss ? ['st1', 'st2', 'st3'] : ['cs1', 'cs2', 'cs3']).map((step, i) => (
+              <li key={step} className="b-up"><i>{i + 1}</i><b>{t(`lp.v2.${step}t` as MessageKey)}</b><span>{t(`lp.v2.${step}` as MessageKey, limits)}</span></li>
+            ))}
+          </ol>
+        </section>
+
+        {boss ? (
+          <section className="b-demo-band" aria-labelledby="demo-title">
+            <div className="b-demo-in">
+              <div>
+                <Rv id="demo-title" one={t('lp.v2.demoTitle1')} two={t('lp.v2.demoTitle2')} />
+                <p className="b-up">{t('lp.v2.demoLead')}</p>
+                <div className="b-cta b-up">
+                  <a className="b-btn" href="/demo" data-umami-event="lp-demo-band">{t('lp.demo')} {arrow}</a>
+                  <span className="b-fine">{t('lp.v2.demoNoData')}</span>
+                </div>
+              </div>
+              <div className="b-demo-shots b-up" aria-hidden="true">
+                <DeskFrame src={`${SHOT}/inbox-desktop${en}.webp`} label="struo · Terrain" alt="" />
+                <PhoneFrame src={`${SHOT}/portal-phone${en}.webp`} alt="" />
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {free ? (
           <section className="b-free b-night" data-night aria-labelledby="free-title">
