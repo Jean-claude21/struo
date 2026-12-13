@@ -105,7 +105,8 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
   }
   await owner.query(`update org_settings set plan_code = 'pro', paid_until = now() + interval '1 month', is_demo = true where org_id = $1`, [orgId]);
   const actors = {} as Record<Person, core.Actor>;
-  for (const [key, , , role] of PEOPLE) actors[key] = (await core.resolveActor(app, userIds[key], orgId, role === 'site_lead' ? 'field' : 'web'))!;
+  // Spec 103: a demo company is read-only for its members; the seed itself writes as ordinary members.
+  for (const [key, , , role] of PEOPLE) actors[key] = { ...(await core.resolveActor(app, userIds[key], orgId, role === 'site_lead' ? 'field' : 'web'))!, demo: false };
   const boss = actors.afi;
   const config = await core.getConfiguration(app, boss);
   const typeId = (name: string) => config.projectTypes.find((type) => type.name.toLowerCase().startsWith(name.toLowerCase()))?.id ?? null;
@@ -171,33 +172,33 @@ export async function seedDemoCompany(ctx: DemoContext, options: DemoOptions) {
     recentPhotos?: string[];
   }
   const SITES: SiteSpec[] = [
-    { code: 'KC-01', name: 'Villa R+1 Amegah', type: 'Rés', client: clients.amegah, location: 'Quartier Nord', lat: 6.2279, lng: 1.2114,
+    { code: 'KC-01', name: 'Villa R+1 Amegah', type: 'Rés', client: clients.amegah, location: 'Quartier Nord', lat: 45.8219, lng: 4.8174,
       start: -200, end: 60, status: 'active', budget: 68 * M, progress: [100, 100, 92, 0, 0], lead: 'komi', engineer: 'jean', reportEvery: [2, 4],
       // The concrete mixer is down: nothing poured lately, the walls of the upper floor go up.
       recentPhotos: ['e05-villa-frame', 'e01-block-walls'],
       photos: [['m01-site-meeting'], ['f01-excavation', 'f02-rebar-footings', 'f03-footing-pour', 'f04-ground-beam'], ['e01-block-walls', 'e02-column-formwork', 'e03-slab-formwork', 'e04-slab-pour', 'e05-villa-frame'], ['e05-villa-frame'], ['s02-plastering']] },
-    { code: 'KC-02', name: 'Immeuble R+4 Les Cocotiers', type: 'Rés', client: clients.cocotiers, location: 'Quartier du Lac', lat: 6.1462, lng: 1.2402,
+    { code: 'KC-02', name: 'Immeuble R+4 Les Cocotiers', type: 'Rés', client: clients.cocotiers, location: 'Quartier du Lac', lat: 45.7402, lng: 4.8462,
       start: -260, end: 200, status: 'active', budget: 420 * M, progress: [100, 100, 52, 0, 0], lead: 'yao', engineer: 'jean', reportEvery: [1, 3],
       photos: [['m01-site-meeting'], ['f01-excavation', 'f02-rebar-footings', 'f03-footing-pour'], ['i01-building-r4-frame', 'i02-r4-rebar-columns', 'e03-slab-formwork', 'e04-slab-pour', 'e02-column-formwork'], [], []] },
-    { code: 'KC-03', name: 'École primaire 6 classes', type: 'Ins', client: clients.commune, location: 'Quartier Ouest', lat: 6.1709, lng: 1.1897,
+    { code: 'KC-03', name: 'École primaire 6 classes', type: 'Ins', client: clients.commune, location: 'Quartier Ouest', lat: 45.7649, lng: 4.7957,
       start: -240, end: 20, status: 'active', budget: 96 * M, progress: [100, 100, 100, 100, 70], lead: 'komi', engineer: 'jean', reportEvery: [2, 5],
       photos: [[], ['f03-footing-pour', 'f04-ground-beam'], ['e01-block-walls', 'e02-column-formwork'], ['t03-timber-roof'], ['s01-school-facade', 's02-plastering', 's03-tiling', 's04-painting', 's05-aluminium-windows']] },
-    { code: 'KC-04', name: 'Entrepôt logistique zone portuaire', type: 'Com', client: clients.golfe, location: 'Zone portuaire', lat: 6.1319, lng: 1.2885,
+    { code: 'KC-04', name: 'Entrepôt logistique zone portuaire', type: 'Com', client: clients.golfe, location: 'Zone portuaire', lat: 45.7259, lng: 4.8945,
       start: -150, end: 90, status: 'active', budget: 185 * M, progress: [100, 100, 80, 15, 0], lead: 'edem', engineer: 'jean', reportEvery: [2, 4],
       photos: [[], ['f02-rebar-footings', 'f04-ground-beam'], ['t01-steel-frame', 'e04-slab-pour'], ['t02-roof-sheets'], []] },
-    { code: 'KC-05', name: 'Clinique Sainte-Grâce', type: 'Ins', client: clients.grace, location: 'Quartier Est', lat: 6.1867, lng: 1.2353,
+    { code: 'KC-05', name: 'Clinique Sainte-Grâce', type: 'Ins', client: clients.grace, location: 'Quartier Est', lat: 45.7807, lng: 4.8413,
       start: -45, end: 300, status: 'active', budget: 260 * M, progress: [100, 20, 0, 0, 0], lead: 'yao', engineer: 'mawuli', reportEvery: [2, 3],
       photos: [['c02-site-board', 'm01-site-meeting'], ['c01-clinic-earthworks', 'f01-excavation', 'i04-rain-water', 'f02-rebar-footings'], [], [], []] },
-    { code: 'KC-06', name: 'Réhabilitation bureaux ONG Eau Vive', type: 'Rén', client: clients.ong, location: 'Centre-ville', lat: 6.1556, lng: 1.2236,
+    { code: 'KC-06', name: 'Réhabilitation bureaux ONG Eau Vive', type: 'Rén', client: clients.ong, location: 'Centre-ville', lat: 45.7496, lng: 4.8296,
       start: -300, end: -40, status: 'done', budget: 38 * M, progress: [100, 100, 100, 100, 100], lead: 'edem', engineer: 'mawuli', reportEvery: [3, 6], lastReport: -42,
       photos: [['b02-office-before'], ['b02-office-before'], ['s02-plastering'], ['s05-aluminium-windows'], ['s03-tiling', 's04-painting', 'b01-office-renovated']] },
-    { code: 'KC-07', name: 'Villa duplex Bord de mer', type: 'Rés', client: clients.kossi, location: 'Bord de mer', lat: 6.1594, lng: 1.3375,
+    { code: 'KC-07', name: 'Villa duplex Bord de mer', type: 'Rés', client: clients.kossi, location: 'Bord de mer', lat: 45.7534, lng: 4.9435,
       start: -220, end: 40, status: 'suspended', budget: 82 * M, progress: [100, 100, 45, 0, 0], lead: 'komi', engineer: 'mawuli', reportEvery: [3, 5], lastReport: -55,
       photos: [[], ['f03-footing-pour', 'f01-excavation'], ['e01-block-walls', 'v01-duplex-stopped'], [], []] },
-    { code: 'KC-08', name: 'Forage et château d’eau Les Collines', type: 'Ins', client: clients.ong, location: 'Les Collines', lat: 6.4261, lng: 1.2133,
+    { code: 'KC-08', name: 'Forage et château d’eau Les Collines', type: 'Ins', client: clients.ong, location: 'Les Collines', lat: 46.0201, lng: 4.8193,
       start: -180, end: -90, status: 'done', budget: 24 * M, progress: [100, 100, 100, 100, 100], lead: 'edem', engineer: 'mawuli', reportEvery: [3, 5], lastReport: -91,
       photos: [[], ['w01-drilling-rig'], ['w01-drilling-rig', 'w02-water-tower'], ['w02-water-tower'], ['w02-water-tower']] },
-    { code: 'KC-09', name: 'Résidence 4 villas Les Jardins', type: 'Rés', client: clients.immo, location: 'Les Jardins', lat: 6.1823, lng: 1.2064,
+    { code: 'KC-09', name: 'Résidence 4 villas Les Jardins', type: 'Rés', client: clients.immo, location: 'Les Jardins', lat: 45.7763, lng: 4.8124,
       start: 30, end: 420, status: 'pending', budget: 310 * M, progress: [40, 0, 0, 0, 0], lead: 'yao', engineer: 'jean', reportEvery: [5, 8], lastReport: -3,
       photos: [['v02-four-villas-plot'], [], [], [], []] },
   ];

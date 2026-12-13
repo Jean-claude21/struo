@@ -242,6 +242,8 @@ export function syncOutbox(userId?: string): Promise<{ sent: number; failed: num
           } else {
             failed += 1;
             const reason = ((await response.json().catch(() => ({}))) as { error?: string }).error ?? String(response.status);
+            // Spec 103: the shared demo is read-only; its refusal is expected, not a failure to report or retry.
+            if (reason === 'demo_read_only') { await remove(item.id); continue; }
             await put({ ...item, attempts: item.attempts + 1, lastError: reason });
             // A field report the server refuses, or that stays stuck, is the worst failure we can have.
             if (response.status >= 500 || item.attempts + 1 === 3) {

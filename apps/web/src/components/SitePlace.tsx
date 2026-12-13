@@ -41,7 +41,7 @@ export function parsePlace(raw: string): Place | null {
     const firstIsLat = /[NS]/iu.test(first[4]!);
     return pair(String(value(firstIsLat ? first : second)), String(value(firstIsLat ? second : first)));
   }
-  // Two decimal numbers: « 6.1319, 1.2228 », « 6.1319 1.2228 », or with decimal commas « 6,1319 ; 1,2228 ».
+  // Two decimal numbers: « 45.7640, 4.8357 », « 45.7640 4.8357 », or with decimal commas « 45,7640 ; 4,8357 ».
   const normalised = text.includes(';') ? text.replace(/,/gu, '.').replace(/;/gu, ' ') : text;
   const numbers = normalised.match(/-?\d{1,3}\.\d+|-?\d{1,3}(?=[\s,]|$)/gu);
   if (numbers && numbers.length === 2) return pair(numbers[0], numbers[1]);
