@@ -9,6 +9,11 @@ related_targets: ["src/routes/tarifs.tsx", "src/components/Site.tsx"]
 
 Mode: Persuade. Audience: two visitors. The owner of a construction company (5–200 people), and the people on site (engineer, site lead, worker) who were sent the link. Action: the owner creates a free account (primary) or opens the demo; the person on site signs in or forwards Struo to the boss on WhatsApp. Proof: the real product (euro demo company captures), nothing else. Constraints: international (no country, city or local currency), only what the code does, no guarantee, no testimonial, free plan limits read from the plan.
 
+## Direction contract (spec 104, extends spec 101)
+
+MOTION (spec 104): one authored scroll moment, pinned: a building goes from pencil plan to finished in four states, each wiped in by ten vertical bars, then the role's real screen lands on it; the role title splits in from both sides when the role changes. Reduced motion: nothing pinned.
+FORM (spec 104): pinned by the founder, the validated mockup maquettes/struo-motion/landing-final.html (2026-12-13). The lines below remain for content and constraints.
+
 ## Direction contract (spec 101, replaces spec 088)
 
 THESIS: Few words, the visitor says who they are, the real product shows the rest. It refuses the long sales page (problem, calculator, pillars, offer, proof, pricing grid) the founder judged too heavy.

@@ -1,4 +1,4 @@
-// The visitor: landing (both paths), pricing in their country, demo, sign-up, call-back form, legal pages.
+// The visitor: landing (both paths, spec 104), pricing in their country, demo, sign-up, call-back form, legal pages.
 import { expect, test } from '@playwright/test';
 import { fitsWidth, isMobile, shot } from './helpers.ts';
 
@@ -7,18 +7,18 @@ test('the landing reads well and fits the screen, for both visitors @visual', as
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('En une minute, chaque matin.');
-  await expect(page.locator('.s-fine')).toContainText('sans limite de durée');
+  await expect(page.locator('.b-copy .b-fine')).toContainText('sans limite de durée');
   await shot(page, info, '01-landing-owner');
   await fitsWidth(page);
-  for (const part of ['.s-morning', '.s-day', '.s-free', '.s-faq']) {
+  for (const part of ['.b-morning', '.b-process', '.b-free', '.b-faq']) {
     await page.locator(part).scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    await shot(page, info, `02-landing${part.replace('.s', '')}`);
+    await shot(page, info, `02-landing${part.replace('.b', '')}`);
   }
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByRole('radio', { name: /Je travaille sur un chantier/u }).click();
   await expect(page.locator('h1')).toContainText('depuis votre téléphone');
-  await expect(page.locator('.s-gestures li')).toHaveCount(4);
+  await expect(page.locator('.b-gestures li')).toHaveCount(4);
   await shot(page, info, '03-landing-site');
   await fitsWidth(page);
   // The visitor comes back as the same person.
