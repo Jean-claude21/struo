@@ -102,7 +102,8 @@ export async function removeMyAiConnection(db: Db, actor: Actor): Promise<void> 
 }
 
 export async function recordAiUsage(db: Db, actor: Actor, input: { payer: AiPayer; model: string; inputTokens: number; outputTokens: number; costMicroUsd: number; tools: number }) {
-  await asActor(db, actor, async (tx) => {
+  // Spec 103: the shared demo is read-only, but its assistant's spending is still counted (tiny budget).
+  await asActor(db, { ...actor, demo: false }, async (tx) => {
     await tx.query(
       `insert into ai_usage (org_id, user_id, payer, model, input_tokens, output_tokens, cost_microusd, tools) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [actor.orgId, actor.userId, input.payer, input.model.slice(0, 80), Math.max(0, Math.round(input.inputTokens)), Math.max(0, Math.round(input.outputTokens)),
