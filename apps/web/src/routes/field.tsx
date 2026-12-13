@@ -446,9 +446,9 @@ function appliesToday(template: { required: boolean; mode?: string; phaseName?: 
 
 /** A task given to the site lead (spec 046): mark it done when the network is there. */
 function FieldTask({ task }: { task: { id: string; title: string; dueOn: string | null; status: string; priority: string } }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const [state, setState] = useState<'open' | 'sending' | 'done' | 'offline'>('open');
-  const late = task.dueOn !== null && task.dueOn < todayIso();
+  const late = task.dueOn !== null && task.dueOn < todayIso(0, zone);
   const finish = async () => {
     if (!navigator.onLine) { setState('offline'); return; }
     setState('sending');

@@ -114,7 +114,7 @@ function Gate({ data }: { data: Extract<Loaded, { gate: true }> }) {
 // (Invoices), and a word with the team (Messages). Home answers « what is new » and « what waits for me ».
 
 function SpaceView({ data }: { data: Space }) {
-  const { t, locale } = useI18n();
+  const { t, locale, zone } = useI18n();
   const search = Route.useSearch();
   const router = useRouter();
   const toast = useToast();
@@ -131,7 +131,7 @@ function SpaceView({ data }: { data: Space }) {
   const askAbout = (text: string) => { setAsk(text); setTab('messages'); };
   const { token } = Route.useParams();
   const cover = show.photos ? view.photos[0] : undefined;
-  const lateMilestone = view.milestones.filter((milestone) => !milestone.actualOn && milestone.plannedOn < todayIso(0)).sort((a, b) => a.plannedOn.localeCompare(b.plannedOn))[0];
+  const lateMilestone = view.milestones.filter((milestone) => !milestone.actualOn && milestone.plannedOn < todayIso(0, zone)).sort((a, b) => a.plannedOn.localeCompare(b.plannedOn))[0];
   const tabs: { value: Tab; label: string; icon: typeof Home; badge?: number; hidden?: boolean }[] = [
     { value: 'home', label: t('clientApp.tabHome'), icon: Home },
     { value: 'reports', label: t('clientApp.tabReports'), icon: FileText },
@@ -198,7 +198,7 @@ function HomeTab({ data, money, date, onTab, onSign }: {
   const { view, news, show } = data;
   const photoUrl = (id: string) => `/api/portal/${token}/file/${id}`;
   const toSign = view.milestones.filter((milestone) => milestone.clientValidation && !milestone.validatedAt && milestone.actualOn);
-  const soon = todayIso(3);
+  const soon = todayIso(3, zone);
   const pendingClaims = new Set(data.claims.filter((claim) => claim.status === 'pending').map((claim) => claim.invoiceId));
   const dueNow = view.invoices.filter((invoice) => invoice.balance > 0 && invoice.dueOn <= soon && !pendingClaims.has(invoice.id));
   const waitingChanges = data.changeOrders.filter((order) => order.status === 'sent');
@@ -464,12 +464,12 @@ function InvoicesTab({ data, money, date, onDone }: { data: Space; money: (minor
 }
 
 function ClaimDialog({ invoice, money, onClose, onDone }: { invoice: Space['view']['invoices'][number]; money: (minor: number) => string; onClose: () => void; onDone: () => Promise<void> }) {
-  const { t, errorText } = useI18n();
+  const { t, errorText, zone } = useI18n();
   const { token } = Route.useParams();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const today = todayIso();
+  const today = todayIso(0, zone);
   const submit = async (form: HTMLFormElement) => {
     const body = new FormData(form);
     const amount = parseMoney(String(body.get('amount') ?? ''), invoice.currency);
