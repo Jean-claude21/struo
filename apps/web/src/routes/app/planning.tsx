@@ -25,7 +25,7 @@ type Ms = Site['milestones'][number] & { site: Site };
 const SITE_COLORS = ['var(--data-1)', 'var(--data-2)', 'var(--data-4)', 'var(--data-5)', 'var(--data-3)', '#2a7a78', '#8a6b57'];
 
 function Planning() {
-  const { t, errorText, locale } = useI18n();
+  const { t, errorText, locale, zone } = useI18n();
   const data = Route.useLoaderData();
   const router = useRouter();
   const toast = useToast();
@@ -90,8 +90,8 @@ function Planning() {
         if (!phase.startDate || !phase.endDate) continue;
         items.push({
           type: 'bar', id: phase.id, label: <span className="gx-sub">{phase.name}</span>, start: phase.startDate, end: phase.endDate, progress: phase.progress,
-          color: colorOf(site), thin: true, late: phase.endDate < todayIso() && phase.progress < 100,
-          title: `${site.code} · ${phase.name} · ${phase.progress} %${phase.endDate < todayIso() && phase.progress < 100 ? ` · ${t('plan.phaseLate')}` : ''}`, editable: canMoveSites,
+          color: colorOf(site), thin: true, late: phase.endDate < todayIso(0, zone) && phase.progress < 100,
+          title: `${site.code} · ${phase.name} · ${phase.progress} %${phase.endDate < todayIso(0, zone) && phase.progress < 100 ? ` · ${t('plan.phaseLate')}` : ''}`, editable: canMoveSites,
         });
       }
     }

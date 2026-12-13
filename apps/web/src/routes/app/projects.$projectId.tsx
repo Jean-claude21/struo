@@ -877,8 +877,8 @@ function ChangesTab({ data }: { data: Data }) {
 
 /** Spec 048: one page per day of the site, from what is already recorded. */
 function JournalTab({ projectId }: { projectId: string }) {
-  const { t } = useI18n();
-  const [day, setDay] = useState(() => todayIso());
+  const { t, zone } = useI18n();
+  const [day, setDay] = useState(() => todayIso(0, zone));
   const [journal, setJournal] = useState<Awaited<ReturnType<typeof getSiteDay>> | null>(null);
   useEffect(() => { let live = true; setJournal(null); void getSiteDay({ data: { projectId, day } }).then((value) => { if (live) setJournal(value); }); return () => { live = false; }; }, [projectId, day]);
   const shift = (days: number) => { const date = new Date(`${day}T12:00:00Z`); date.setDate(date.getDate() + days); setDay(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`); };
