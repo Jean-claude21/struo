@@ -107,13 +107,22 @@ jobs:
             echo "Coolify not configured for this environment: image published, no redeploy."
             exit 0
           fi
-          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" \
-            "${COOLIFY_URL%/}/api/v1/deploy?uuid=$APP_UUID&force=false" > /dev/null
-          echo "Deployment requested."
-          if [ -n "$HEALTH_URL" ]; then
-            for _ in $(seq 1 40); do
+          deploy() {
+            curl --fail --silent --show-error -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" \
+              "${COOLIFY_URL%/}/api/v1/deploy?uuid=$APP_UUID&force=$1" > /dev/null
+            echo "Deployment requested (force=$1)."
+          }
+          # Healthy is not enough: when the server cannot pull the new image, Coolify keeps the old one
+          # and reports success. Wait until the server answers with this commit's version; ask once
+          # more (forced) if it does not, and fail if it still does not.
+          serves_this_commit() { curl --fail --silent "$HEALTH_URL" | grep -q "\"version\":\"$GITHUB_SHA\""; }
+          deploy false
+          [ -z "$HEALTH_URL" ] && exit 0
+          for attempt in 1 2; do
+            for _ in $(seq 1 60); do
               sleep 15
-              if curl --fail --silent "$HEALTH_URL" | grep -q '"ok"'; then echo "Healthy: $HEALTH_URL"; exit 0; fi
+              if serves_this_commit; then echo "Serving $GITHUB_SHA: $HEALTH_URL"; exit 0; fi
             done
-            echo "Not healthy after 10 minutes."; exit 1
-          fi
+            [ "$attempt" = 1 ] && { echo "Still the previous version after 15 minutes."; deploy true; }
+          done
+          echo "The server does not serve $GITHUB_SHA after 30 minutes."; exit 1
