@@ -25,6 +25,8 @@ export interface Actor {
   readonly door: Door;
   /** Spec 060: the licence ended past its grace period; only reading and renewal stay open. */
   readonly locked?: boolean;
+  /** Spec 103: the shared demo company; everyone can look, nobody can change it. */
+  readonly demo?: boolean;
 }
 
 import type { Role } from './permissions.ts';

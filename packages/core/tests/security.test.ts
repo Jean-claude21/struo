@@ -60,6 +60,18 @@ describe('company isolation (constitution III)', () => {
     }
   });
 
+  it('the shared demo company is read-only in the database (spec 103)', async () => {
+    const demo = await createTestCompany(db, 'Demo company');
+    await createProject(db.app, demo, { name: 'Seeded before the visitors' });
+    await db.owner.query('update org_settings set is_demo = true where org_id = $1', [demo.orgId]);
+    const visitor = await resolveActor(db.app, demo.userId, demo.orgId, 'web');
+    expect(visitor?.demo).toBe(true);
+    // Reading works, writing is refused whatever the path.
+    expect((await listProjects(db.app, visitor!)).length).toBe(1);
+    await expect(createProject(db.app, visitor!, { name: 'Vandalism' })).rejects.toMatchObject({ code: 'demo_read_only' });
+    expect((await listProjects(db.app, visitor!)).length).toBe(1);
+  });
+
   it('roles limit what a member may write', async () => {
     const owner = await createTestCompany(db, 'Company C');
     const siteLead = await addMember(db, owner.orgId, 'site_lead');

@@ -2,9 +2,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { InvoiceSheet } from '@/components/InvoiceSheet.tsx';
 import { getInvoicePrint } from '@/features/office/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
+import { known } from '@/lib/known.ts';
 
 export const Route = createFileRoute('/print/invoice/$invoiceId')({
-  loader: ({ params }) => getInvoicePrint({ data: { id: params.invoiceId } }),
+  loader: ({ params }) => known(getInvoicePrint({ data: { id: params.invoiceId } })),
   component: InvoicePrint,
 });
 

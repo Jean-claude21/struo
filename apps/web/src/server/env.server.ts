@@ -40,6 +40,8 @@ export interface Env {
   /** Try without an account (spec 042): on unless DEMO_ENABLED=false; copies kept ready in advance. */
   DEMO_ENABLED: boolean;
   DEMO_POOL: number;
+  /** Spec 103: connections of the application pool (struo_app), per server process. */
+  DB_POOL_MAX: number;
 }
 
 const read = (name: string, fallback = '') => (process.env[name] ?? fallback).trim();
@@ -96,6 +98,7 @@ export function env(): Env {
     APP_VERSION: read('APP_VERSION'),
     DEMO_ENABLED: appEnv !== 'test' && read('DEMO_ENABLED', 'true') !== 'false',
     DEMO_POOL: Math.max(0, Math.min(10, Number(read('DEMO_POOL', '2')) || 0)),
+    DB_POOL_MAX: Math.max(2, Math.min(100, Number(read('DB_POOL_MAX', '10')) || 10)),
   };
   if (!cached.DATABASE_URL) throw new Error('DATABASE_URL is empty.');
   if (!cached.BETTER_AUTH_SECRET) throw new Error('BETTER_AUTH_SECRET is empty.');

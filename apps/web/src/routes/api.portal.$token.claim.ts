@@ -5,6 +5,7 @@ import { jsonError } from '@/server/context.server.ts';
 import { notifyClaimDeclared } from '@/server/notify.server.ts';
 import { runtime } from '@/server/runtime.server.ts';
 import { portalDevice } from './api.portal.$token.file.$id.ts';
+import { refuseInDemo } from '@/server/demo.server.ts';
 
 const PROOF_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/api/portal/$token/claim')({
           const rt = runtime();
           const link = await portalAccess(rt.db, params.token, portalDevice(request, params.token));
           if (!link || !link.verified || !link.show.finance) throw new DomainError('portal_link_invalid', 404);
+          await refuseInDemo(runtime(), link.orgId);
           const form = await request.formData();
           const proofFile = form.get('proof');
           let proof: { key: string; mediaType: string } | null = null;

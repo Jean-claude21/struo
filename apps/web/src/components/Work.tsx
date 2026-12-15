@@ -31,12 +31,12 @@ export function TaskBoard({ tasks, members, projects, projectId, role, userId, m
   /** On a site: what a task may serve in its planning (spec 048). */
   milestones?: { id: string; name: string }[]; phases?: { id: string; name: string }[];
 }) {
-  const { t, errorText } = useI18n();
+  const { t, errorText, zone } = useI18n();
   const router = useRouter();
   const toast = useToast();
   const writer = can(role, 'projects.write');
   const [filter, setFilter] = useState<'open' | 'week' | 'mine' | 'done'>('open');
-  const weekEnd = todayIso(7);
+  const weekEnd = todayIso(7, zone);
   const [busy, setBusy] = useState(false);
   const shown = tasks.filter((task) => (filter === 'done' ? task.status === 'done' : task.status !== 'done')
     && (filter !== 'mine' || task.assigneeId === userId)
@@ -60,7 +60,7 @@ export function TaskBoard({ tasks, members, projects, projectId, role, userId, m
   };
   const mayMove = (task: Task) => writer || task.assigneeId === userId;
   // Spec 095: open tasks read by when they are due — late first, then this week, later, undated.
-  const today = todayIso(0);
+  const today = todayIso(0, zone);
   const when = (task: Task): TaskWhen => (!task.dueOn ? 'none' : task.dueOn < today ? 'late' : task.dueOn <= weekEnd ? 'week' : 'later');
   const byDue = (a: Task, b: Task) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1);
   const sections: { key: TaskWhen | 'all'; items: Task[] }[] = filter === 'done'

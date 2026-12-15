@@ -1,8 +1,10 @@
 // Country → currency, VAT (%) and the usual defaults (spec 044, shared by spec 045). These are presets
 // a company can edit, not rules: Struo is international and opening a country is configuration.
-// Names come from the browser's Intl.DisplayNames in the reader's language, never from a hard-coded list.
+// Names come from a fixed table generated from Intl.DisplayNames (names.gen.ts): the same on the server and in the browser.
 // Spec 102: every inhabited country with its official currency (ISO 4217). The VAT is a preset only
 // where we know it; elsewhere the company types its own at sign-up (null = no preset).
+import { NAMES } from './names.gen.ts';
+
 export const COUNTRIES: Record<string, { currency: string; vat: number | null }> = {
   AD: { currency: 'EUR', vat: null }, AE: { currency: 'AED', vat: null }, AF: { currency: 'AFN', vat: null }, AG: { currency: 'XCD', vat: null },
   AI: { currency: 'XCD', vat: null }, AL: { currency: 'ALL', vat: null }, AM: { currency: 'AMD', vat: null }, AO: { currency: 'AOA', vat: null },
@@ -74,19 +76,21 @@ export const DEFAULT_COUNTRY = 'FR';
 
 export const isCountry = (value: unknown): value is string => typeof value === 'string' && value in COUNTRIES;
 
+const namesOf = (locale: string) => NAMES[locale === 'en' ? 'en' : 'fr'];
+
+/** The country's name in the reader's language, from the fixed table (same on server and browser). */
 export function countryName(code: string, locale: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+  return namesOf(locale).countries.find(([key]) => key === code)?.[1] ?? code;
 }
 
-/** Countries sorted by their name in the reader's language. */
+/** The currency's name in the reader's language (fixed table, see `names.gen.ts`). */
+export function currencyName(code: string, locale: string): string {
+  return namesOf(locale).currencies[code] ?? code;
+}
+
+/** Countries sorted by their name in the reader's language (order fixed in the table). */
 export function sortedCountries(locale: string): { code: string; name: string; currency: string; vat: number | null }[] {
-  return Object.entries(COUNTRIES)
-    .map(([code, item]) => ({ code, name: countryName(code, locale), ...item }))
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
+  return namesOf(locale).countries.filter(([code]) => code in COUNTRIES).map(([code, name]) => ({ code, name, ...COUNTRIES[code]! }));
 }
 
 /** The region part of a language tag list (« fr-FR,fr;q=0.9 » → FR), when it is a known country. */

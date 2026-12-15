@@ -204,12 +204,15 @@ export async function runLicenceNotices(rt: Runtime, now = new Date()): Promise<
 export function startJobs(rt: Runtime): void {
   if (started) return;
   started = true;
+  // Spec 103: right after a deploy, the shared demo of this version is made once, so the first
+  // visitor does not wait for it (one database wake-up per deploy).
+  void refillDemoPool(rt).catch((error: unknown) => reportError(error, { where: 'demo:boot' }));
   // Every hour, on the hour, the jobs check in with the error tracker: if they stop, an alert is
   // raised. Hourly, not every 15 minutes: between two runs the Neon database can sleep
   // (LEARNINGS-BASES-SERVERLESS.md); the digest and reports still leave from 7:00 local time.
   const tick = () => {
     monitorJob('struo-jobs', '0 * * * *', async () => {
-      // Demo copies (spec 042): delete the expired ones, keep a few ready for the next visitors.
+      // The shared demo (spec 103): made again after a day, older copies deleted.
       // Spec 055: every run is noted (ok or failed) for the founder's console.
       const run = async (name: string, work: () => Promise<unknown>) => {
         try { const result = await work(); await recordPlatformEvent(rt.owner, { kind: 'job', name, ok: true, detail: typeof result === 'number' ? { done: result } : null }); }

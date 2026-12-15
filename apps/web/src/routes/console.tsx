@@ -11,7 +11,7 @@ import { Badge, DateText, formatMoney, parseMoney, Tabs } from '@/components/ui.
 import { COUNTRIES, sortedCountries } from '@/features/settings/countries.ts';
 import { BarChart } from '@/components/charts.tsx';
 import { Drawer, KpiTile, Panel, useToast } from '@/components/kit.tsx';
-import { consoleCompanyAction, getConsole, getConsoleCompany, markContactHandled, removeLicenseProduct, saveLicenseProduct, setCompanyPlan, setPlanPrice, saveLicenceSettings, savePublicPrices, saveDemoLimit, resetDemoLimits } from '@/features/settings/server.ts';
+import { consoleCompanyAction, getConsole, getConsoleCompany, markContactHandled, removeLicenseProduct, saveLicenseProduct, setCompanyPlan, setPlanPrice, saveLicenceSettings, savePublicPrices } from '@/features/settings/server.ts';
 import { getShell } from '@/features/shell/server.ts';
 import { useI18n, type MessageKey } from '@/i18n/index.tsx';
 
@@ -244,29 +244,10 @@ function Leads({ data }: { data: Data }) {
  * Spec 045: one price per plan and currency. The public page shows the visitor's country currency;
  * a plan without a price there is shown on quote, never converted from another currency.
  */
-/** Spec 072: the demo limit per address and per day (0: no limit), and lifting today's counts. */
-function DemoLimitPanel({ value }: { value: number }) {
-  const { t, errorText } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [perDay, setPerDay] = useState(value);
-  const run = async (work: () => Promise<unknown>) => {
-    try { await work(); toast({ text: t('console2.done') }); await router.invalidate(); }
-    catch (caught) { toast({ text: errorText(caught), kind: 'err' }); }
-  };
-  return (
-    <Panel title={t('demoLimit.title')} sub={perDay === 0 ? t('demoLimit.unlimited') : t('demoLimit.limited', { n: perDay })}>
-      <form className="form-grid" onSubmit={(event) => { event.preventDefault(); void run(() => saveDemoLimit({ data: { perDay } })); }}>
-        <label className="field">{t('demoLimit.perDay')}<input type="number" min={0} max={1000} value={perDay} onChange={(event) => setPerDay(Number(event.target.value))} /></label>
-        <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>{t('demoLimit.note')}</p>
-        <div className="row" style={{ gap: '.6rem', flexWrap: 'wrap' }}>
-          <button type="submit" className="btn small">{t('app.save')}</button>
-          <button type="button" className="btn secondary small" onClick={() => { setPerDay(0); void run(() => saveDemoLimit({ data: { perDay: 0 } })); }}>{t('demoLimit.open')}</button>
-          <button type="button" className="btn ghost small" onClick={() => void run(() => resetDemoLimits())}>{t('demoLimit.reset')}</button>
-        </div>
-      </form>
-    </Panel>
-  );
+/** Spec 103: one shared, read-only demo; nothing to set (the per-address limit of spec 072 is gone). */
+function DemoLimitPanel() {
+  const { t } = useI18n();
+  return <Panel title={t('demoLimit.title')}><p className="small muted" style={{ margin: 0 }}>{t('demoLimit.shared')}</p></Panel>;
 }
 
 function Prices({ data }: { data: Data }) {
@@ -291,7 +272,7 @@ function Prices({ data }: { data: Data }) {
   };
   return (
     <div className="stack">
-      <DemoLimitPanel value={data.demoLimit} />
+      <DemoLimitPanel />
       <Panel title={t('prices.publicTitle')} sub={data.publicPrices ? t('prices.publicOnHelp') : t('prices.publicOffHelp')}>
         <div className="row" style={{ flexWrap: 'wrap', gap: '.8rem' }}>
           <Badge tone={data.publicPrices ? 'ok' : 'warn'}>{data.publicPrices ? t('prices.publicOn') : t('prices.publicOff')}</Badge>

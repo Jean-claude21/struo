@@ -31,7 +31,7 @@ function Demo() {
         <div className="lx-wrap">
           <h1 className="lx-narrow">{t('demo.page.title')}</h1>
           <p className="lx-lead lx-narrow">{t('demo.page.lead')}</p>
-          {error ? <p className="notice lx-narrow" role="alert">{t(error === 'limit' ? 'demo.page.errLimit' : 'demo.page.errUnavailable')}</p> : null}
+          {error ? <p className="notice lx-narrow" role="alert">{t('demo.page.errUnavailable')}</p> : null}
           <div className="lx-roles">
             {MAIN.map((item) => (
               <a key={item.role} href={`/api/demo/start?role=${item.role}`} onClick={open(item.role)} className="lx-role" data-umami-event={`demo-${item.role}`}>

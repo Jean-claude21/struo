@@ -98,6 +98,8 @@ function createAuth(environment: Env, db: Db, mailer: Mailer) {
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24, cookieCache: { enabled: false } },
     rateLimit: {
       enabled: environment.APP_ENV === 'production',
+      // Spec 103: counted in the database ("rateLimit"), shared by every server process.
+      storage: 'database',
       window: 60,
       max: 100,
       customRules: {
@@ -152,7 +154,7 @@ export function runtime(): Runtime {
   if (current) return current;
   const environment = env();
   initMonitoring(environment);
-  const db = createPool(environment.DATABASE_URL, 10);
+  const db = createPool(environment.DATABASE_URL, environment.DB_POOL_MAX);
   const owner = createPool(environment.DATABASE_OWNER_URL || environment.DATABASE_URL, 3);
   const base = createMailer(environment);
   // Spec 055: a send that fails is counted for the founder's console (and still reported).

@@ -22,8 +22,8 @@ export function ensure(actor: Actor, permission: Permission): void {
  */
 export async function resolveActor(db: Db, userId: string, orgId: string, door: Door): Promise<Actor | null> {
   const found = await asUser(db, userId, async (tx) => {
-    const { rows } = await tx.query<{ role: string | null; suspended: string | null }>(
-      'select struo_role($1) as role, (select suspended_at from org_settings where org_id = $1) as suspended', [orgId]);
+    const { rows } = await tx.query<{ role: string | null; suspended: string | null; demo: boolean | null }>(
+      'select struo_role($1) as role, (select suspended_at from org_settings where org_id = $1) as suspended, (select is_demo from org_settings where org_id = $1) as demo', [orgId]);
     const row = rows[0] ?? null;
     // Spec 060: after the grace period the space is read-only (computed under the member's own rights).
     return row && isRole(row.role) ? { ...row, locked: (await companyAccess(tx, orgId)).stage === 'locked' } : row;
@@ -32,7 +32,7 @@ export async function resolveActor(db: Db, userId: string, orgId: string, door: 
   const locked = 'locked' in found && Boolean(found.locked);
   // A company the platform suspended cannot be used until it is reactivated (spec 038).
   if (found.suspended) throw new DomainError('company_suspended', 403);
-  return locked ? { userId, orgId, role: found.role, door, locked } : { userId, orgId, role: found.role, door };
+  return { userId, orgId, role: found.role, door, ...(locked ? { locked } : {}), ...(found.demo ? { demo: true } : {}) };
 }
 
 /**
@@ -41,7 +41,14 @@ export async function resolveActor(db: Db, userId: string, orgId: string, door: 
  */
 export const asActor = <T>(db: Db, actor: Actor, work: (tx: Tx) => Promise<T>) => asUser(db, actor.userId, async (tx) => {
   await tx.query(`select set_config('TimeZone', coalesce((select time_zone from org_settings where org_id = $1), 'UTC'), true)`, [actor.orgId]);
-  return work(tx);
+  // Spec 103: the shared demo is read-only in the database itself, whatever path a write takes.
+  if (actor.demo) await tx.query('set transaction read only');
+  try {
+    return await work(tx);
+  } catch (error) {
+    if ((error as { code?: string }).code === '25006') throw new DomainError('demo_read_only', 403);
+    throw error;
+  }
 });
 
 /**

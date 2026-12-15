@@ -317,9 +317,12 @@ function OfficeLayout() {
           ) : null}
           <AnnouncementBar />
           <OfficeLicenceBar role={viewer.company.role} />
-          <InstallPrompt scope="app" />
-          <PushPrompt />
           <div key={path} className="page-enter"><Outlet /></div>
+          {/* Spec 103: the offers float over the page; inserted above it, they pushed it down after loading (CLS). */}
+          <div className="shell-prompts">
+            <InstallPrompt scope="app" />
+            <PushPrompt />
+          </div>
         </main>
         <FeedbackButton />
       </div>

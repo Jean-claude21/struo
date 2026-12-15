@@ -139,11 +139,12 @@ export function StatusChip({ shape, label }: { shape: Shape; label: ReactNode })
   return <span className="status-chip"><StatusIcon shape={shape} /><span>{label}</span></span>;
 }
 
-export function Progress({ value, tone, label = true }: { value: number; tone?: 'ok' | 'bad' | 'warn'; label?: boolean }) {
+export function Progress({ value, tone, label = true, name }: { value: number; tone?: 'ok' | 'bad' | 'warn'; label?: boolean; name?: string }) {
+  const { t } = useI18n();
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <span className="row nowrap" style={{ gap: '.5rem', width: '100%' }}>
-      <span className={`progress grow ${tone ?? (clamped >= 100 ? 'ok' : '')}`} role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100}>
+      <span className={`progress grow ${tone ?? (clamped >= 100 ? 'ok' : '')}`} role="progressbar" aria-label={name ?? t('projects.progress')} aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${clamped}%` }} />
       </span>
       {label ? <span className="small num nowrap" style={{ width: 38, textAlign: 'right' }}>{clamped} %</span> : null}

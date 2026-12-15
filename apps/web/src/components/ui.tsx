@@ -50,8 +50,14 @@ export function formatDate(locale: string, value: string | null | undefined, wit
   }).format(date);
 }
 
-/** The person's local day (YYYY-MM-DD): `toISOString` would give the UTC day, a day off near midnight. */
-export const todayIso = (offsetDays = 0) => {
+/**
+ * The day (YYYY-MM-DD), `offsetDays` from today. With `zone` (the company's, from `useI18n()`), the day
+ * in that time zone: the same on the server and in the browser, so a page rendered on the server does
+ * not disagree with the browser near midnight (React #418). Without it, the device's local day: only
+ * for values filled in the browser (form defaults). `toISOString` would give the UTC day.
+ */
+export const todayIso = (offsetDays = 0, zone?: string) => {
+  if (zone) return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(Date.now() + offsetDays * 86_400_000));
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -74,9 +80,10 @@ export function Badge({ tone, children }: { tone?: string; children: ReactNode }
 }
 
 export function Progress({ value }: { value: number }) {
+  const { t } = useI18n();
   return (
     <div className="row" style={{ gap: '.5rem', flexWrap: 'nowrap' }}>
-      <div className="progress grow" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <div className="progress grow" role="progressbar" aria-label={t('projects.progress')} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
       <span className="small nowrap">{value} %</span>

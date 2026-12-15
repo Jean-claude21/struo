@@ -12,7 +12,7 @@ import {
 import { InvoiceLookSettings } from '@/components/InvoiceLookSettings.tsx';
 import { getLicenseOffer, redeemLicense } from '@/features/settings/server.ts';
 import { useI18n } from '@/i18n/index.tsx';
-import { sortedCountries } from '@/features/settings/countries.ts';
+import { currencyName, sortedCountries } from '@/features/settings/countries.ts';
 import { ChecklistSettings } from '@/components/ChecklistSettings.tsx';
 import { ReportSettings } from '@/components/ReportSettings.tsx';
 import { lines, planWords, Rich } from '@/components/PlanWords.tsx';
@@ -57,7 +57,7 @@ function CompanyTab({ data }: { data: Data }) {
   const presets = sortedCountries(locale);
   const countries = presets.some((country) => country.code === data.settings.countryCode) ? presets : [{ code: data.settings.countryCode, name: data.settings.countryCode }, ...presets];
   const currencies = [...new Set([data.settings.currencyCode, ...presets.map((country) => country.currency)])].sort();
-  const currencyName = (code: string) => { try { return new Intl.DisplayNames([locale], { type: 'currency' }).of(code) ?? code; } catch { return code; } };
+  const nameOfCurrency = (code: string) => currencyName(code, locale);
   const { run, error, busy } = useAction();
   const [saved, setSaved] = useState(false);
   const s = data.settings;
@@ -94,7 +94,7 @@ function CompanyTab({ data }: { data: Data }) {
           </Field>
           <Field label={t('onb.currency')}>
             <select name="currencyCode" defaultValue={s.currencyCode} required>
-              {currencies.map((code) => <option key={code} value={code}>{code} · {currencyName(code)}</option>)}
+              {currencies.map((code) => <option key={code} value={code}>{code} · {nameOfCurrency(code)}</option>)}
             </select>
           </Field>
           <Field label={t('onboarding.vat')}>

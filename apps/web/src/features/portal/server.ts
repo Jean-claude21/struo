@@ -4,6 +4,7 @@ import { getCookie, setCookie } from '@tanstack/react-start/server';
 import { translate } from '@/i18n/index.tsx';
 import { guarded } from '@/server/context.server.ts';
 import { runtime } from '@/server/runtime.server.ts';
+import { refuseInDemo } from '@/server/demo.server.ts';
 
 const tokenOf = (input: unknown) => {
   const token = (input as { token?: unknown })?.token;
@@ -128,6 +129,7 @@ export const portalDecideChange = createServerFn({ method: 'POST' })
     guarded(async () => {
       const link = await access(data.token);
       if (!link.verified || !link.show.finance) throw new core.DomainError('forbidden', 403);
+      await refuseInDemo(runtime(), link.orgId);
       return core.portalDecideChangeOrder(runtime().db, data.token, data);
     }),
   );
@@ -138,6 +140,7 @@ export const portalMessage = createServerFn({ method: 'POST' })
     guarded(async () => {
       const link = await access(data.token);
       if (!link.verified || !link.show.messages) throw new core.DomainError('forbidden', 403);
+      await refuseInDemo(runtime(), link.orgId);
       return core.portalPostMessage(runtime().db, data.token, data.body);
     }),
   );
